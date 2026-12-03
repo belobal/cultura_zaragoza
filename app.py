@@ -1501,6 +1501,23 @@ def _coerce_event_dates(event: dict) -> None:
                 pass
 
 
+_ROCK_BLUES_HOME = "https://www.rockandbluescafe.com/"
+_ROCK_BLUES_VENUE_SLUGS = {
+    "rock-y-blues-cafe",
+    "rock-y-blues",
+    "rock-and-blues-cafe",
+    "rock-blues-cafe",
+}
+
+
+def _force_rock_blues_detail_url(event: dict) -> None:
+    """Rock & Blues free-entry / SweetCaroline links break; always use the café site."""
+    src = (event.get("source") or "").strip()
+    vs = (event.get("venue_slug") or "").strip().lower()
+    if src == "rockandbluescafe" or vs in _ROCK_BLUES_VENUE_SLUGS or "rock" in vs and "blues" in vs:
+        event["detail_url"] = _ROCK_BLUES_HOME
+
+
 def _merge_source_results(chunks: List[List[dict]]) -> List[dict]:
     events: List[dict] = []
     for part in chunks:
@@ -1509,6 +1526,7 @@ def _merge_source_results(chunks: List[List[dict]]) -> List[dict]:
         _coerce_event_dates(e)
         _canonicalize_venue(e)
         _canonicalize_category(e)
+        _force_rock_blues_detail_url(e)
         if e.get("source") in (
             "rockandbluescafe",
             "lalata",
@@ -1525,6 +1543,7 @@ def _merge_source_results(chunks: List[List[dict]]) -> List[dict]:
         _shorten_category_display(e)
         _shorten_venue_display(e)
         _canonicalize_venue(e)
+        _force_rock_blues_detail_url(e)
     # Same title+date+venue → one row; venue-owned sources win over aggregators.
     # Prefer specific categories (Teatro/Musical) over generic Espectáculos.
     events = _dedupe_prefer_source_by_title_date_venue(events)
@@ -1535,6 +1554,7 @@ def _merge_source_results(chunks: List[List[dict]]) -> List[dict]:
     events = _merge_same_day_showtimes(events)
     for e in events:
         _canonicalize_venue(e)
+        _force_rock_blues_detail_url(e)
     return events
 
 
