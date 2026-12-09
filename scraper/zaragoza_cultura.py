@@ -4,7 +4,8 @@ https://www.zaragoza.es/sede/servicio/cultura/
 
 Objetivo:
 - Extraer los eventos listados en la sección "Actividades"/destacados (links a /evento/<id>).
-- Excluir "Deportes" y actividades infantiles (Infancia/Infantil/Niños/Niñas) usando facetas `fq=` del propio HTML.
+- Excluir "Deportes", exposiciones y actividades infantiles (Infancia/Infantil/Niños/Niñas)
+  usando facetas `fq=` del propio HTML (y títulos "Exposición …" en el merge de app).
 """
 
 import json
@@ -226,6 +227,7 @@ def _should_exclude_by_facets(facet_values: Set[str]) -> bool:
 
     deportes_keywords = {"deportes"}
     infantil_keywords = {"infancia", "infantil", "niños", "niñas"}
+    exposicion_keywords = {"exposiciones", "exposicion", "exposición"}
 
     # Corrección para la posible codificación de acentos (por robustez)
     normalized = set()
@@ -237,12 +239,16 @@ def _should_exclude_by_facets(facet_values: Set[str]) -> bool:
         return True
     if any(k in lowered for k in infantil_keywords):
         return True
+    if any(k.replace("ó", "o") in lowered for k in exposicion_keywords):
+        return True
 
     # Algunos eventos usan "Infantil" o "Niños" sin estar en comillas exactas.
     joined = " | ".join(facet_values).lower()
     if "deportes" in joined:
         return True
     if any(x in joined for x in ["infancia", "infantil", "niños", "niñas"]):
+        return True
+    if "exposicion" in joined.replace("ó", "o"):
         return True
     return False
 
@@ -308,6 +314,13 @@ def _parse_event_detail(detail_html: str, detail_url: str) -> Optional[Dict[str,
     start_raw = event_json.get("startDate")
     end_raw = event_json.get("endDate")
     if not title or not start_raw:
+        return None
+
+    title_norm = str(title).strip().lower()
+    for a, b in (("á", "a"), ("é", "e"), ("í", "i"), ("ó", "o"), ("ú", "u")):
+        title_norm = title_norm.replace(a, b)
+    # Exhibitions are out of scope (agenda is performing arts / live shows).
+    if title_norm.startswith("exposicion") or " exposicion " in f" {title_norm} ":
         return None
 
     date_from, date_to = _parse_date_from_start_end(start_raw, end_raw)

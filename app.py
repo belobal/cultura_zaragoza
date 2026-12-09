@@ -922,6 +922,18 @@ def _filter_out_infantil(events: List[dict]) -> List[dict]:
     return [e for e in events if not _is_infantil_event(e)]
 
 
+def _is_exposicion_event(e: dict) -> bool:
+    """Exhibitions are out of scope (agenda is performing arts / live shows)."""
+    t = (e.get("title") or "").strip().lower()
+    for a, b in (("á", "a"), ("é", "e"), ("í", "i"), ("ó", "o"), ("ú", "u")):
+        t = t.replace(a, b)
+    return t.startswith("exposicion") or " exposicion " in f" {t} "
+
+
+def _filter_out_exposiciones(events: List[dict]) -> List[dict]:
+    return [e for e in events if not _is_exposicion_event(e)]
+
+
 def _norm_title_for_dedupe(title: str) -> str:
     t = (title or "").lower()
     for a, b in (
@@ -1558,6 +1570,7 @@ def _merge_source_results(chunks: List[List[dict]]) -> List[dict]:
     events = _drop_conciertos_club_if_duplicate_sala(events)
     events = _filter_out_deportes(events)
     events = _filter_out_infantil(events)
+    events = _filter_out_exposiciones(events)
     events = _filter_out_taquilla_com(events)
     for e in events:
         _shorten_category_display(e)
@@ -1967,7 +1980,7 @@ def _event_price_display(ev: dict) -> str:
 
 
 def _sort_events_for_export(events: List[dict]) -> List[dict]:
-    return sorted(events, key=_sort_key_date_venue_title)
+    return sorted(events, key=_sort_key_date_time_venue)
 
 
 def _event_details_line(ev: dict) -> str:
@@ -2014,13 +2027,7 @@ def _group_export_events_by_day(
             row["_day"] = day
             expanded.append(row)
             day += timedelta(days=1)
-    expanded.sort(
-        key=lambda e: (
-            e["_day"],
-            (e.get("venue") or "").lower(),
-            (e.get("title") or "").lower(),
-        )
-    )
+    expanded.sort(key=lambda e: _sort_key_date_time_venue(e, day_field="_day"))
     groups: List[dict] = []
     for day, chunk in groupby(expanded, key=lambda e: e["_day"]):
         day_events = []
@@ -2088,17 +2095,28 @@ def _build_export_meta(parsed: dict, categories: List[dict], venues: List[dict])
     }
 
 
-def _sort_key_date_venue_title(e: dict) -> tuple:
+def _event_start_hhmm(e: dict) -> str:
+    """Earliest HH:MM in time_text, or '' when the event has no clock time."""
+    times = _extract_hhmm_times((e.get("time_text") or "").strip() or None)
+    if not times:
+        return ""
+    return min(times)
+
+
+def _sort_key_date_time_venue(e: dict, day_field: str = "date_from") -> tuple:
     """
-    UI / export: group by day, then by venue (case-insensitive), then title.
-    Events with no venue name sort after those with a venue the same day.
+    Day, then start time, then venue (case-insensitive), then title.
+    Events without a clock time sort after timed events that day.
+    Events with no venue name sort after those with a venue at the same time.
     """
-    d = e.get("date_from")
+    d = e.get(day_field)
+    start = _event_start_hhmm(e)
+    missing_time = 0 if start else 1
     v = (e.get("venue") or "").strip().lower()
     t = (e.get("title") or "").lower()
     if v:
-        return (d, 0, v, t)
-    return (d, 1, "", t)
+        return (d, missing_time, start, 0, v, t)
+    return (d, missing_time, start, 1, "", t)
 
 
 def _group_events_by_day(
@@ -2138,13 +2156,7 @@ def _group_events_by_day(
             day += timedelta(days=1)
     if not cleaned:
         return []
-    cleaned.sort(
-        key=lambda e: (
-            e["_day"],
-            (e.get("venue") or "").lower(),
-            (e.get("title") or "").lower(),
-        )
-    )
+    cleaned.sort(key=lambda e: _sort_key_date_time_venue(e, day_field="_day"))
     return [(d, list(g)) for d, g in groupby(cleaned, key=lambda e: e["_day"])]
 
 
@@ -2190,7 +2202,7 @@ def _filter_events(events, args_like):
         else:
             filtered = [e for e in filtered if e.get("venue_slug") in wanted]
 
-    return sorted(filtered, key=_sort_key_date_venue_title)
+    return sorted(filtered, key=_sort_key_date_time_venue)
 
 
 def _with_venue_coords(events):
