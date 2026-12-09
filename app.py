@@ -927,7 +927,19 @@ def _is_exposicion_event(e: dict) -> bool:
     t = (e.get("title") or "").strip().lower()
     for a, b in (("á", "a"), ("é", "e"), ("í", "i"), ("ó", "o"), ("ú", "u")):
         t = t.replace(a, b)
-    return t.startswith("exposicion") or " exposicion " in f" {t} "
+    if t.startswith("exposicion") or " exposicion " in f" {t} ":
+        return True
+    # Long multi-month runs with museum opening hours (e.g. "Goya. Del museo al Palacio").
+    d0, d1 = _event_date_span(e)
+    if not d0 or not d1:
+        return False
+    span_days = max(0, (d1 - d0).days)
+    if span_days < 60:
+        return False
+    if "museo" in t:
+        return True
+    start = _event_start_hhmm(e)
+    return bool(start and "08:00" <= start <= "12:00")
 
 
 def _filter_out_exposiciones(events: List[dict]) -> List[dict]:

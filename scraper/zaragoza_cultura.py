@@ -327,6 +327,13 @@ def _parse_event_detail(detail_html: str, detail_url: str) -> Optional[Dict[str,
     if not date_from or not date_to:
         return None
     time_text = _parse_time_text_from_start(start_raw)
+    span_days = max(0, (date_to - date_from).days)
+    # Long multi-month runs with museum opening hours (e.g. Goya at La Aljafería).
+    if span_days >= 60 and (
+        "museo" in title_norm
+        or (time_text and "08:00" <= time_text <= "12:00")
+    ):
+        return None
 
     location_name: Optional[str] = None
     loc = event_json.get("location")
