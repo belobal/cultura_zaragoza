@@ -85,6 +85,11 @@ _KNOWN_COORDS: Dict[str, Tuple[float, float]] = {
     "el-refugio-del-crapula": (41.6524137, -0.8741982),
     "refugio-del-crapula": (41.6524137, -0.8741982),
     "elcrapula": (41.6524137, -0.8741982),
+    # Moliner 7 — C. de María Moliner 7, 50007 Zaragoza
+    "moliner-7": (41.6393441, -0.8853335),
+    "moliner-7-cafeycopas": (41.6393441, -0.8853335),
+    "moliner-7-cafe-copas": (41.6393441, -0.8853335),
+    "sala-moliner-7": (41.6393441, -0.8853335),
 }
 
 # If a cached slug is null/missing, try these related keys.
@@ -100,6 +105,10 @@ _COORD_FALLBACKS: Dict[str, str] = {
     "vincci-zaragoza-zentro": "hotel-vincci-zaragoza-zentro",
     "recinto-ferial-valdespartera": "espacio-zity",
     "escenario-ambar---fuente-de-goya": "escenario-ambar-fuente-de-goya",
+    "moliner-7-cafeycopas": "moliner-7",
+    "moliner-7-cafe-copas": "moliner-7",
+    "sala-moliner-7": "moliner-7",
+    "sala-moliner-7-cafeycopas": "moliner-7",
 }
 
 

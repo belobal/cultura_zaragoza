@@ -556,6 +556,27 @@ _VENUE_ALIASES = {
         "Sala Creedence",
         "sala-creedence-zaragoza",
     ),
+    # Moliner 7 (Aragón en Vivo: Cafe&Copas; conciertos.club: Moliner 7)
+    "moliner-7": (
+        "Moliner 7",
+        "moliner-7",
+    ),
+    "moliner-7-cafeycopas": (
+        "Moliner 7",
+        "moliner-7",
+    ),
+    "moliner-7-cafe-copas": (
+        "Moliner 7",
+        "moliner-7",
+    ),
+    "sala-moliner-7": (
+        "Moliner 7",
+        "moliner-7",
+    ),
+    "sala-moliner-7-cafeycopas": (
+        "Moliner 7",
+        "moliner-7",
+    ),
     # Rock & Blues Café (SweetCaroline / Aragón en Vivo / conciertos.club)
     "rock-y-blues-cafe": (
         "Rock & Blues Café",
