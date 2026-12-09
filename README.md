@@ -7,7 +7,8 @@ Webapp en Flask para consultar la agenda cultural de Zaragoza combinando:
 - [Sala Creedence](https://creedencesound.com/sala-creedence-conciertos-y-sesiones)
 - [Zaragoza Cultura (Ayuntamiento)](https://www.zaragoza.es/sede/servicio/cultura/)
 - [Conciertos.Club Zaragoza](https://conciertos.club/zaragoza) (agenda transversal de conciertos y salas)
-- [La Lata de Bombillas](https://lalatadebombillas.es/) (The Events Calendar) y su [web de venta de entradas](https://entradas.lalatadebombillas.es/web/?menu=36&pagina=&siteID=latadebombillas) (enlaces a taquilla propia, Dice, Enterticket, etc.)
+- [La Lata de Bombillas](https://lalatadebombillas.es/) (The Events Calendar) y su [web de venta de entradas](https://entradas.lalatadebombillas.es/web/?menu=36&pagina=&siteID=latadebombillas) (enlaces a taquilla propia, Dice, Enterticket, etc.). Se prioriza frente a Conciertos.Club
+- [Sala Oasis](https://www.salaoasis.com/agenda-oasis/) (agenda EventON). Se prioriza frente a Conciertos.Club, que anuncia los mismos conciertos
 - [El Refugio del Crápula](https://www.elcrapula.es/) (programación de comedia, monólogos y música)
 
 > **Nota:** [Taquilla.com](https://www.taquilla.com/) no se usa: sus listados no filtran bien por ciudad (mezclan fechas de otras localidades). Cualquier evento cuyo enlace sea `taquilla.com` se descarta.
@@ -38,6 +39,7 @@ Ficheros de eventos:
 
 - `cache/rockandbluescafe_events.json`
 - `cache/lalata_events.json`
+- `cache/sala_oasis_events.json`
 - `cache/zaragoza_cultura_events.json`
 - `cache/creedence_events.json`
 - `cache/conciertos_club_events.json`

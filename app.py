@@ -32,6 +32,7 @@ from scraper.jardin_de_las_artes import get_events as get_jardin_de_las_artes_ev
 from scraper.fiestas_pilar import get_events as get_fiestas_pilar_events
 from scraper.teatro_esquinas import get_events as get_teatro_esquinas_events
 from scraper.sotano_magico import get_events as get_sotano_magico_events
+from scraper.sala_oasis import get_events as get_sala_oasis_events
 from scraper.cache_policy import force_cache_refresh
 
 
@@ -529,6 +530,10 @@ _VENUE_ALIASES = {
         "Sala Oasis Club",
         "sala-oasis-club-zaragoza",
     ),
+    "oasis-club-teatro-zaragoza": (
+        "Sala Oasis Club",
+        "sala-oasis-club-zaragoza",
+    ),
     # Teatro Principal (fuentes con naming distinto)
     "teatro-principal": (
         "Teatro Principal",
@@ -950,8 +955,9 @@ _SOURCE_PRIORITY = {
     "sotano_magico": 0,
     "foodtrucks": 0,
     "jardin_de_las_artes": 0,
-    "lalata": 2,
-    "lalata_entradas": 2,
+    "sala_oasis": 0,
+    "lalata": 0,
+    "lalata_entradas": 0,
     "ibercaja_teatro_principal": 3,
     # City-wide / transversal aggregators lose to venue scrapers.
     "fiestas_pilar": 7,
@@ -966,12 +972,15 @@ def _source_priority(e: dict) -> int:
 
 
 def _sala_day_dedupe_key(e: dict) -> tuple:
-    """Misma sala + mismo día de inicio + título parecido → duplicado."""
+    """Misma sala + mismo día de inicio + título parecido → duplicado.
+
+    Clock time is ignored so a venue listing still drops conciertos.club
+    when only one of the two rows has (or disagrees on) the hour.
+    """
     vs = e.get("venue_slug") or ""
     d = e["date_from"]
     ds = d.isoformat() if hasattr(d, "isoformat") else str(d)
-    tt = (e.get("time_text") or "").strip()
-    return (vs, ds, tt, _norm_title_for_dedupe(e.get("title", "")))
+    return (vs, ds, _norm_title_for_dedupe(e.get("title", "")))
 
 
 def _title_date_venue_dedupe_key(e: dict) -> Tuple[str, str, str, str]:
@@ -1205,10 +1214,20 @@ def _date_span_days(e: dict) -> int:
 def _prefer_event_in_dedupe_pair(keep_i: int, other_j: int, events: List[dict]) -> int:
     """
     Return the index to keep between two near-duplicate events.
-    Prefer specific categories over Espectáculos, then timed / shorter-span
-    listings, then venue-owned sources, else the simpler title.
+    Prefer specific categories over Espectáculos. Sala Oasis and La Lata
+    beat conciertos.club even when only the aggregator has a clock time.
+    Otherwise prefer timed / shorter-span listings, then venue-owned sources,
+    else the simpler title.
     """
     ei, ej = events[keep_i], events[other_j]
+    si = (ei.get("source") or "").strip()
+    sj = (ej.get("source") or "").strip()
+    if si != sj and "conciertos_club" in (si, sj):
+        pi, pj = _source_priority(ei), _source_priority(ej)
+        if pi != pj:
+            winner = keep_i if pi < pj else other_j
+            if (events[winner].get("source") or "").strip() != "conciertos_club":
+                return winner
     ci, cj = _category_genericity(ei), _category_genericity(ej)
     if ci != cj:
         return keep_i if ci < cj else other_j
@@ -1531,6 +1550,7 @@ def _merge_source_results(chunks: List[List[dict]]) -> List[dict]:
             "rockandbluescafe",
             "lalata",
             "lalata_entradas",
+            "sala_oasis",
             "conciertos_club",
         ):
             e["category"] = "Conciertos en Zaragoza"
@@ -1574,6 +1594,7 @@ def _load_all_sources_parallel(
         # Taquilla.com y Zaragozala omitidos.
         get_rock_events,
         get_lata_events,
+        get_sala_oasis_events,
         get_elcrapula_events,
         get_zaragoza_events,
         get_creedence_events,
@@ -1663,6 +1684,7 @@ def get_events_cached():
                 [
                     get_rock_events(),
                     get_lata_events(),
+                    get_sala_oasis_events(),
                     get_elcrapula_events(),
                     get_zaragoza_events(),
                     get_creedence_events(),
@@ -1741,6 +1763,7 @@ _CORE_VENUES: Dict[str, str] = {
     "el-refugio-del-crapula": "El Refugio del Crápula",
     "el-sotano-magico": "El Sótano Mágico",
     "la-lata-de-bombillas": "La Lata de Bombillas",
+    "sala-oasis-club-zaragoza": "Sala Oasis Club",
     "parque-san-pablo": "Parque San Pablo",
     "rock-y-blues-cafe": "Rock & Blues Café",
     "sala-creedence-zaragoza": "Sala Creedence",

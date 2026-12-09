@@ -17,8 +17,14 @@ from typing import Any, Callable, Dict, Iterator, List, Optional
 
 _state = threading.local()
 
-# Larger than any realistic cache age; used to re-read disk ignoring TTL.
+# Larger than any realistic cache age; used to re-read disk ignoring TTL
+# after a failed live scrape (last-resort fallback).
 STALE_TTL_SECONDS = 10**9
+
+# On the request path, expired caches older than this are not reused even if
+# they still contain a few upcoming rows (avoids serving a months-old Lata
+# / venue agenda while prefer_stale_cache() is on).
+MAX_STALE_SECONDS = 60 * 60 * 48
 
 
 def prefer_stale_cache() -> bool:
@@ -70,8 +76,9 @@ def get_disk_events(
     Return disk cache when it still has upcoming events.
 
     - Within TTL and with upcoming rows → return it.
-    - Expired but with upcoming rows → return it when prefer_stale_cache().
-    - Past-only (or empty) → None so the caller scrapes again.
+    - Expired but ≤ MAX_STALE_SECONDS old with upcoming rows → return it
+      when prefer_stale_cache().
+    - Past-only, empty, or too old → None so the caller scrapes again.
     """
     cached = load_cache(ttl_seconds)
     if cached is not None:
@@ -81,7 +88,7 @@ def get_disk_events(
         return None
     if not prefer_stale_cache():
         return None
-    stale = load_cache(STALE_TTL_SECONDS)
+    stale = load_cache(MAX_STALE_SECONDS)
     if stale is None or not has_upcoming_events(stale):
         return None
     return stale

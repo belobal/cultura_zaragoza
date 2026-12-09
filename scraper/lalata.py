@@ -26,7 +26,7 @@ ENTRADAS_WEB_URL = (
 CACHE_DIR = Path(__file__).resolve().parent.parent / "cache"
 CACHE_FILE = CACHE_DIR / "lalata_events.json"
 DEFAULT_TTL_SECONDS = 60 * 60
-_CACHE_SCHEMA_VERSION = 3
+_CACHE_SCHEMA_VERSION = 4
 
 SOURCE_TICKETS = "lalata_entradas"
 
@@ -383,18 +383,25 @@ def _load_cache(ttl_seconds: int) -> Optional[List[Dict[str, Any]]]:
         payload = json.loads(CACHE_FILE.read_text(encoding="utf-8"))
         if payload.get("schema_version") != _CACHE_SCHEMA_VERSION:
             return None
-        fetched_at = datetime.fromisoformat(payload["fetched_at"]).date()
-        if (date.today() - fetched_at).days * 86400 <= ttl_seconds:
-            events = payload["events"]
-            for e in events:
-                e["date_from"] = datetime.strptime(e["date_from"], "%Y-%m-%d").date()
-                e["date_to"] = datetime.strptime(e["date_to"], "%Y-%m-%d").date()
-                e.setdefault("venue", VENUE_NAME)
-                e.setdefault("venue_slug", VENUE_SLUG)
-            return events
+        fetched_at = payload.get("fetched_at")
+        if fetched_at and ttl_seconds > 0:
+            try:
+                age = (
+                    datetime.utcnow() - datetime.fromisoformat(str(fetched_at))
+                ).total_seconds()
+                if age > ttl_seconds:
+                    return None
+            except Exception:
+                return None
+        events = payload.get("events") or []
+        for e in events:
+            e["date_from"] = datetime.strptime(e["date_from"], "%Y-%m-%d").date()
+            e["date_to"] = datetime.strptime(e["date_to"], "%Y-%m-%d").date()
+            e.setdefault("venue", VENUE_NAME)
+            e.setdefault("venue_slug", VENUE_SLUG)
+        return events
     except Exception:
         return None
-    return None
 
 
 def _save_cache(events: List[Dict[str, Any]]) -> None:
