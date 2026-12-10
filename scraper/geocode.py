@@ -92,6 +92,10 @@ _KNOWN_COORDS: Dict[str, Tuple[float, float]] = {
     "moliner-7-cafeycopas": (41.6393441, -0.8853335),
     "moliner-7-cafe-copas": (41.6393441, -0.8853335),
     "sala-moliner-7": (41.6393441, -0.8853335),
+    # El Corazón Verde — C. África 8, 50007 Zaragoza
+    "el-corazon-verde": (41.6316534, -0.8912565),
+    "corazon-verde": (41.6316534, -0.8912565),
+    "el-corazon-verde-bar": (41.6316534, -0.8912565),
 }
 
 # If a cached slug is null/missing, try these related keys.
@@ -111,6 +115,9 @@ _COORD_FALLBACKS: Dict[str, str] = {
     "moliner-7-cafe-copas": "moliner-7",
     "sala-moliner-7": "moliner-7",
     "sala-moliner-7-cafeycopas": "moliner-7",
+    "corazon-verde": "el-corazon-verde",
+    "el-corazon-verde-bar": "el-corazon-verde",
+    "bar-el-corazon-verde": "el-corazon-verde",
 }
 
 

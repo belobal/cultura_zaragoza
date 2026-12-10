@@ -34,6 +34,7 @@ from scraper.teatro_esquinas import get_events as get_teatro_esquinas_events
 from scraper.sotano_magico import get_events as get_sotano_magico_events
 from scraper.sala_oasis import get_events as get_sala_oasis_events
 from scraper.la_campana_underground import get_events as get_la_campana_underground_events
+from scraper.corazon_verde import get_events as get_corazon_verde_events
 from scraper.cache_policy import force_cache_refresh
 
 
@@ -578,6 +579,23 @@ _VENUE_ALIASES = {
         "Moliner 7",
         "moliner-7",
     ),
+    # El Corazón Verde (web propia vs conciertos.club)
+    "el-corazon-verde": (
+        "El Corazón Verde",
+        "el-corazon-verde",
+    ),
+    "corazon-verde": (
+        "El Corazón Verde",
+        "el-corazon-verde",
+    ),
+    "el-corazon-verde-bar": (
+        "El Corazón Verde",
+        "el-corazon-verde",
+    ),
+    "bar-el-corazon-verde": (
+        "El Corazón Verde",
+        "el-corazon-verde",
+    ),
     # Rock & Blues Café (SweetCaroline / Aragón en Vivo / conciertos.club)
     "rock-y-blues-cafe": (
         "Rock & Blues Café",
@@ -1006,6 +1024,7 @@ _SOURCE_PRIORITY = {
     "jardin_de_las_artes": 0,
     "sala_oasis": 0,
     "la_campana_underground": 0,
+    "corazon_verde": 0,
     "lalata": 0,
     "lalata_entradas": 0,
     "ibercaja_teatro_principal": 3,
@@ -1602,6 +1621,7 @@ def _merge_source_results(chunks: List[List[dict]]) -> List[dict]:
             "lalata_entradas",
             "sala_oasis",
             "la_campana_underground",
+            "corazon_verde",
             "conciertos_club",
         ):
             e["category"] = "Conciertos en Zaragoza"
@@ -1648,6 +1668,7 @@ def _load_all_sources_parallel(
         get_lata_events,
         get_sala_oasis_events,
         get_la_campana_underground_events,
+        get_corazon_verde_events,
         get_elcrapula_events,
         get_zaragoza_events,
         get_creedence_events,
@@ -1739,6 +1760,7 @@ def get_events_cached():
                     get_lata_events(),
                     get_sala_oasis_events(),
                     get_la_campana_underground_events(),
+                    get_corazon_verde_events(),
                     get_elcrapula_events(),
                     get_zaragoza_events(),
                     get_creedence_events(),
@@ -1816,6 +1838,7 @@ _CORE_VENUES: Dict[str, str] = {
     "el-jardin-de-las-artes": "El Jardín de las Artes",
     "el-refugio-del-crapula": "El Refugio del Crápula",
     "el-sotano-magico": "El Sótano Mágico",
+    "el-corazon-verde": "El Corazón Verde",
     "la-lata-de-bombillas": "La Lata de Bombillas",
     "sala-oasis-club-zaragoza": "Sala Oasis Club",
     "parque-san-pablo": "Parque San Pablo",
