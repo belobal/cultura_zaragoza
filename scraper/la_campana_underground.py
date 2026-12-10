@@ -90,15 +90,15 @@ def parse_events_html(html: str) -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
     seen_urls: set[str] = set()
 
-    for a in soup.select('a[href*="t10cityorder=Zaragoza"]'):
-        href = (a.get("href") or "").strip()
+    for el in soup.select('a[href*="t10cityorder=Zaragoza"], [data-link*="t10cityorder=Zaragoza"]'):
+        href = (el.get("href") or el.get("data-link") or "").strip()
         if not href:
             continue
         detail_url = urljoin(BASE_URL, href)
         if detail_url in seen_urls:
             continue
 
-        container = a.parent.parent if a.parent and a.parent.parent else a.parent
+        container = el.parent.parent if el.parent and el.parent.parent else el.parent
         if not container:
             continue
         card_text = " ".join(container.get_text(" ", strip=True).split())
@@ -106,8 +106,8 @@ def parse_events_html(html: str) -> List[Dict[str, Any]]:
         if not date_from or not date_to or date_to < today:
             continue
 
-        # Title is inside the link; sometimes prefixed by category like "Conciertos Los Boltancheros"
-        title = " ".join(a.get_text(" ", strip=True).split())
+        # Title is inside the link/element; sometimes prefixed by category like "Conciertos Los Boltancheros"
+        title = " ".join(el.get_text(" ", strip=True).split())
         for prefix in ("Conciertos ", "Teatro ", "Espectáculos ", "Monólogos ", "Festivales "):
             if title.startswith(prefix):
                 title = title[len(prefix):].strip()

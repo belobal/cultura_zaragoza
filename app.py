@@ -33,6 +33,7 @@ from scraper.fiestas_pilar import get_events as get_fiestas_pilar_events
 from scraper.teatro_esquinas import get_events as get_teatro_esquinas_events
 from scraper.sotano_magico import get_events as get_sotano_magico_events
 from scraper.sala_oasis import get_events as get_sala_oasis_events
+from scraper.la_campana_underground import get_events as get_la_campana_underground_events
 from scraper.cache_policy import force_cache_refresh
 
 
@@ -917,8 +918,11 @@ def _is_deportes_event(e: dict) -> bool:
 def _is_taquilla_com_event(e: dict) -> bool:
     """
     Taquilla.com listings mix cities poorly (date-first, not Zaragoza-only).
-    Drop any event whose detail link points at www.taquilla.com.
+    Drop any event whose detail link points at www.taquilla.com, except
+    venue-specific scrapers like la_campana_underground.
     """
+    if e.get("source") == "la_campana_underground":
+        return False
     url = (e.get("detail_url") or "").strip().lower()
     return "taquilla.com" in url
 
@@ -1001,6 +1005,7 @@ _SOURCE_PRIORITY = {
     "foodtrucks": 0,
     "jardin_de_las_artes": 0,
     "sala_oasis": 0,
+    "la_campana_underground": 0,
     "lalata": 0,
     "lalata_entradas": 0,
     "ibercaja_teatro_principal": 3,
@@ -1596,6 +1601,7 @@ def _merge_source_results(chunks: List[List[dict]]) -> List[dict]:
             "lalata",
             "lalata_entradas",
             "sala_oasis",
+            "la_campana_underground",
             "conciertos_club",
         ):
             e["category"] = "Conciertos en Zaragoza"
@@ -1641,6 +1647,7 @@ def _load_all_sources_parallel(
         get_rock_events,
         get_lata_events,
         get_sala_oasis_events,
+        get_la_campana_underground_events,
         get_elcrapula_events,
         get_zaragoza_events,
         get_creedence_events,
@@ -1731,6 +1738,7 @@ def get_events_cached():
                     get_rock_events(),
                     get_lata_events(),
                     get_sala_oasis_events(),
+                    get_la_campana_underground_events(),
                     get_elcrapula_events(),
                     get_zaragoza_events(),
                     get_creedence_events(),

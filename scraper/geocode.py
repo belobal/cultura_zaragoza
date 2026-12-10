@@ -54,6 +54,8 @@ _KNOWN_COORDS: Dict[str, Tuple[float, float]] = {
     "sala-oasis-club": (41.6552154, -0.8855983),
     "sala-oasis-club-zaragoza": (41.6552154, -0.8855983),
     "oasis-club-teatro": (41.6552154, -0.8855983),
+    "la-campana-underground": (41.655219, -0.880222),
+    "la-campana-underground-zaragoza": (41.655219, -0.880222),
     "pabellon-principe-felipe": (41.6353666, -0.8662366),
     "pabellon-de-deportes-principe-felipe": (41.6353666, -0.8662366),
     "paraninfo-de-la-universidad-de-zaragoza": (41.6473228, -0.8866786),
