@@ -59,6 +59,16 @@
       #map { width: 100%; height: 520px; border-radius: 12px; border: 1px solid #e5e7eb; }
       .map-section { margin-top: 14px; padding-top: 14px; border-top: 1px solid #e5e7eb; }
       .map-section .map-hint { margin: 8px 0 0 0; max-width: 42rem; }
+      .map-section .curated-link {
+        margin: 10px 0 0 0;
+        font-size: 13px;
+      }
+      .map-section .curated-link a {
+        color: var(--favicon-red);
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+      .map-section .curated-link a:hover { color: #6f1524; }
       .btn-toggle-map { margin-top: 2px; }
       .map-wrap { margin-top: 14px; }
       .map-wrap[hidden] { display: none !important; }
@@ -239,6 +249,10 @@
         <p class="muted map-hint" id="map-intro-hint">
           Muestra u oculta el mapa con los eventos de esta búsqueda que tienen ubicación en salas geolocalizadas.
         </p>
+        <p class="muted curated-link">
+          ¿Falta un evento?
+          <a href="https://belo.elebe.at/ZaC/" target="_blank" rel="noopener noreferrer">Propón o publica en la agenda alternativa</a>
+        </p>
         <div id="map-wrap" class="map-wrap" hidden>
           <div id="map" role="img" aria-label="Mapa con marcadores de eventos en Zaragoza"></div>
         </div>
@@ -348,6 +362,7 @@
           <li><a href="https://www.zaragoza.es/sede/portal/cultura/fiestas-pilar/" target="_blank" rel="noopener noreferrer">Fiestas del Pilar — programación (Ayuntamiento)</a></li>
           <li><a href="https://www.teatrodelasesquinas.com/es/programacion-de-teatro-y-conciertos.html" target="_blank" rel="noopener noreferrer">Teatro de las Esquinas — programación</a></li>
           <li>Mapa: teselas <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></li>
+          <li><a href="https://belo.elebe.at/ZaC/" target="_blank" rel="noopener noreferrer">Agenda alternativa</a> — propuestas y publicación de eventos</li>
         </ul>
         <p class="note">Los titulares de cada web son responsables de sus contenidos y condiciones de uso.</p>
         {% if code_updated_at %}

@@ -11,7 +11,7 @@ Webapp en Flask para consultar la agenda cultural de Zaragoza combinando:
 - [Sala Oasis](https://www.salaoasis.com/agenda-oasis/) (agenda EventON). Se prioriza frente a Conciertos.Club, que anuncia los mismos conciertos
 - [El Refugio del Crápula](https://www.elcrapula.es/) (programación de comedia, monólogos y música)
 - [El Corazón Verde](https://elcorazonverdebar.com/agenda/) (agenda propia; se prioriza frente a Conciertos.Club)
-- **Agenda curada** (Google Sheet / CSV manual para salas sin web estable, p. ej. La Vía Láctea)
+- **Agenda alternativa** (JSON propio / Sheet para salas sin web estable, p. ej. La Vía Láctea)
 
 > **Nota:** [Taquilla.com](https://www.taquilla.com/) no se usa: sus listados no filtran bien por ciudad (mezclan fechas de otras localidades). Cualquier evento cuyo enlace sea `taquilla.com` se descarta.
 
@@ -53,20 +53,14 @@ Ficheros de eventos:
 - `CENTROS_CIVICOS_HORIZON_DAYS` (por defecto: **90**; solo se incluyen actividades que se solapan con *hoy* → *hoy + N días*)
 - `AGGREGATOR_MAX_WORKERS` (por defecto: **8**; hilos al combinar fuentes en paralelo)
 - `AGGREGATOR_SEQUENTIAL=1` fuerza carga secuencial (solo depuración)
-- `CURATED_EVENTS_JSON_URL` — URL pública de un JSON de agenda curada (recomendado)
-- `CURATED_EVENTS_CSV_URL` — URL CSV de Google Sheet (alternativa)
+- `CURATED_EVENTS_JSON_URL` — URL pública de un JSON de agenda alternativa (recomendado)
 - `CURATED_EVENTS_JSON_PATH` / `CURATED_EVENTS_CSV_PATH` — ficheros locales opcionales
 
-### Agenda curada (JSON propio o Google Sheet)
+### Agenda alternativa (JSON propio)
 
 **Opción A — JSON en tu hosting (recomendada):** el scraper usa por defecto
 `https://belo.elebe.at/ZaC/eventos.json` (plantilla en `data/eventos_curados.example.json`).
 Para otra URL: `CURATED_EVENTS_JSON_URL=...` (o `-` para desactivarlo).
-
-**Opción B — Google Sheet:** cabecera en `data/eventos_curados.example.csv`,
-compartir como lector, y:
-
-`CURATED_EVENTS_CSV_URL=https://docs.google.com/spreadsheets/d/<ID>/export?format=csv&gid=0`
 
 Fechas en `YYYY-MM-DD` o `DD/MM/YYYY`. Tras configurar la variable, los cambios
 en el JSON/Sheet entran al refrescar la caché (sin nuevo commit de la app).

@@ -36,8 +36,8 @@ DEFAULT_TTL_SECONDS = 60 * 5
 _CACHE_SCHEMA_VERSION = 2
 
 SOURCE = "eventos_curados"
-DEFAULT_CATEGORY = "Agenda curada"
-DEFAULT_CATEGORY_SLUG = "agenda-curada"
+DEFAULT_CATEGORY = "Agenda alternativa"
+DEFAULT_CATEGORY_SLUG = "agenda-alternativa"
 # Self-hosted curated feed (override with CURATED_EVENTS_JSON_URL if needed).
 DEFAULT_JSON_URL = "https://belo.elebe.at/ZaC/eventos.json"
 
@@ -210,7 +210,7 @@ def _event_from_fields(
         d0, d1 = d1, d0
     if d1 < date.today():
         return None
-    venue_name = (venue or "").strip() or "Agenda curada"
+    venue_name = (venue or "").strip() or "Agenda alternativa"
     vs = (venue_slug or "").strip() or _slugify(venue_name)
     cat = (category or "").strip() or DEFAULT_CATEGORY
     cs = (category_slug or "").strip() or _slugify(cat)
