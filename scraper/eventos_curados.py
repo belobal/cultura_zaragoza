@@ -31,8 +31,9 @@ CACHE_FILE = CACHE_DIR / "eventos_curados_events.json"
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 DEFAULT_LOCAL_CSV = DATA_DIR / "eventos_curados.csv"
 DEFAULT_LOCAL_JSON = DATA_DIR / "eventos_curados.json"
-DEFAULT_TTL_SECONDS = 60 * 30
-_CACHE_SCHEMA_VERSION = 1
+# Curated feed is edited live; keep TTL short and do not prefer 48h-stale disk.
+DEFAULT_TTL_SECONDS = 60 * 5
+_CACHE_SCHEMA_VERSION = 2
 
 SOURCE = "eventos_curados"
 DEFAULT_CATEGORY = "Agenda curada"
@@ -497,17 +498,29 @@ def _save_cache(events: List[Dict[str, Any]]) -> None:
 def get_events() -> List[Dict[str, Any]]:
     """
     Return curated events. If no JSON/CSV source is configured, returns [].
-    """
-    ttl = int(os.environ.get("EVENT_CACHE_TTL_SECONDS", str(DEFAULT_TTL_SECONDS)))
-    from scraper.cache_policy import STALE_TTL_SECONDS, get_disk_events
 
-    # No source configured → do not serve a stale unrelated cache forever.
+    Unlike other scrapers, this source does not use prefer_stale_cache(): the
+    hosted JSON is meant to change without redeploying, so an expired disk
+    cache must trigger a live fetch. Stale disk is only a fallback on error.
+    """
+    ttl = int(
+        os.environ.get(
+            "CURATED_EVENTS_TTL_SECONDS",
+            os.environ.get("EVENT_CACHE_TTL_SECONDS", str(DEFAULT_TTL_SECONDS)),
+        )
+    )
+    from scraper.cache_policy import STALE_TTL_SECONDS, prefer_stale_cache
+
     if not _configured_sources():
         return []
 
-    cached = get_disk_events(_load_cache, ttl)
+    # Fresh-by-TTL disk hit (also used by the aggregator's fast warm pass).
+    cached = _load_cache(ttl)
     if cached is not None:
         return cached
+
+    # Request path with prefer_stale: still try a quick live fetch first so
+    # edits to eventos.json appear without waiting for the warm thread.
     try:
         events = scrape_events()
     except Exception:
@@ -515,5 +528,11 @@ def get_events() -> List[Dict[str, Any]]:
     if events:
         _save_cache(events)
         return events
+
+    # Network failed → last known good (or empty).
     stale = _load_cache(STALE_TTL_SECONDS)
-    return stale or []
+    if stale is not None:
+        return stale
+    if prefer_stale_cache():
+        return []
+    return []
