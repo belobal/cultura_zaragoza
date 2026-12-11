@@ -3,6 +3,7 @@ import json
 import os
 import re
 import threading
+import time
 import _strptime  # noqa: F401 — init before threaded scrapers call datetime.strptime
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, wait
@@ -418,7 +419,10 @@ def create_app() -> Flask:
 
 
 _EVENTS_CACHE = None
+_EVENTS_CACHE_AT: Optional[float] = None
 _EVENTS_CACHE_LOCK = threading.Lock()
+# Keep memory cache short so curated JSON edits appear without restarting the app.
+_EVENTS_CACHE_TTL_SECONDS = float(os.environ.get("EVENTS_CACHE_TTL_SECONDS", "300"))
 
 # Hilos para combinar fuentes en paralelo (mucho más rápido en arranque frío).
 # Keep low on Render free (512MB / 1 worker) to avoid OOM restart loops.
@@ -1763,28 +1767,37 @@ def _events_cache_score(events: List[dict]) -> Tuple[int, int, int]:
     return (upcoming, len(sources), len(events))
 
 
+def _events_cache_fresh() -> bool:
+    if not _EVENTS_CACHE or _EVENTS_CACHE_AT is None:
+        return False
+    return (time.time() - _EVENTS_CACHE_AT) < _EVENTS_CACHE_TTL_SECONDS
+
+
 def _maybe_set_events_cache(events: List[dict]) -> None:
     """Install events into memory cache when they score at least as well as current."""
-    global _EVENTS_CACHE
+    global _EVENTS_CACHE, _EVENTS_CACHE_AT
     if not events:
         return
     score = _events_cache_score(events)
     with _EVENTS_CACHE_LOCK:
         if not _EVENTS_CACHE or score >= _events_cache_score(_EVENTS_CACHE):
             _EVENTS_CACHE = events
+            _EVENTS_CACHE_AT = time.time()
 
 
 def get_events_cached():
     """
     Pequeña capa de cache en memoria para evitar re-leer el archivo en cada request.
     El scraping real usa cache en disco.
+    Expira cada EVENTS_CACHE_TTL_SECONDS para recoger cambios del JSON curado.
     """
-    global _EVENTS_CACHE
+    global _EVENTS_CACHE, _EVENTS_CACHE_AT
+
     # Treat [] as uncached so a timed-out cold start can retry.
-    if _EVENTS_CACHE:
+    if _events_cache_fresh():
         return _EVENTS_CACHE
     with _EVENTS_CACHE_LOCK:
-        if _EVENTS_CACHE:
+        if _events_cache_fresh():
             return _EVENTS_CACHE
         if os.environ.get("AGGREGATOR_SEQUENTIAL", "0") == "1":
             events = _merge_source_results(
@@ -1825,6 +1838,7 @@ def get_events_cached():
                 events = disk_events
         # Never pin an empty list forever (Render cold-start timeouts).
         _EVENTS_CACHE = events or None
+        _EVENTS_CACHE_AT = time.time() if _EVENTS_CACHE else None
         return events or []
 
 
