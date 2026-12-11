@@ -96,6 +96,11 @@ _KNOWN_COORDS: Dict[str, Tuple[float, float]] = {
     "el-corazon-verde": (41.6316534, -0.8912565),
     "corazon-verde": (41.6316534, -0.8912565),
     "el-corazon-verde-bar": (41.6316534, -0.8912565),
+    # La Vía Láctea — C. Doctor Alejandro Palomar 25, 50002 Zaragoza
+    "la-via-lactea": (41.6511170, -0.8719037),
+    "espacio-la-via-lactea": (41.6511170, -0.8719037),
+    "espacio-colectivo-la-via-lactea": (41.6511170, -0.8719037),
+    "via-lactea": (41.6511170, -0.8719037),
 }
 
 # If a cached slug is null/missing, try these related keys.
@@ -118,6 +123,9 @@ _COORD_FALLBACKS: Dict[str, str] = {
     "corazon-verde": "el-corazon-verde",
     "el-corazon-verde-bar": "el-corazon-verde",
     "bar-el-corazon-verde": "el-corazon-verde",
+    "espacio-la-via-lactea": "la-via-lactea",
+    "espacio-colectivo-la-via-lactea": "la-via-lactea",
+    "via-lactea": "la-via-lactea",
 }
 
 

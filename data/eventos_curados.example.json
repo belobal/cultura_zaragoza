@@ -1,0 +1,24 @@
+{
+  "events": [
+    {
+      "title": "Jam de impro",
+      "date_from": "2026-12-18",
+      "date_to": "2026-12-18",
+      "time_text": "20:30",
+      "venue": "La Vía Láctea",
+      "category": "Teatro",
+      "detail_url": "https://www.instagram.com/espaciocolectivo_via_lactea/",
+      "price_text": "Entrada libre"
+    },
+    {
+      "title": "Palabrica (Daniel Rabanaque)",
+      "date_from": "2026-12-12",
+      "date_to": "2026-12-12",
+      "time_text": "20:00",
+      "venue": "La Vía Láctea",
+      "category": "Teatro",
+      "detail_url": "https://www.zaragoza.es/sede/servicio/cultura/evento/317457",
+      "price_text": "Taquilla inversa"
+    }
+  ]
+}

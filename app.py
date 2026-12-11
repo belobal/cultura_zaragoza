@@ -35,6 +35,7 @@ from scraper.sotano_magico import get_events as get_sotano_magico_events
 from scraper.sala_oasis import get_events as get_sala_oasis_events
 from scraper.la_campana_underground import get_events as get_la_campana_underground_events
 from scraper.corazon_verde import get_events as get_corazon_verde_events
+from scraper.eventos_curados import get_events as get_eventos_curados_events
 from scraper.cache_policy import force_cache_refresh
 
 
@@ -596,6 +597,23 @@ _VENUE_ALIASES = {
         "El Corazón Verde",
         "el-corazon-verde",
     ),
+    # La Vía Láctea (agenda curada / otras fuentes)
+    "la-via-lactea": (
+        "La Vía Láctea",
+        "la-via-lactea",
+    ),
+    "espacio-la-via-lactea": (
+        "La Vía Láctea",
+        "la-via-lactea",
+    ),
+    "espacio-colectivo-la-via-lactea": (
+        "La Vía Láctea",
+        "la-via-lactea",
+    ),
+    "via-lactea": (
+        "La Vía Láctea",
+        "la-via-lactea",
+    ),
     # Rock & Blues Café (SweetCaroline / Aragón en Vivo / conciertos.club)
     "rock-y-blues-cafe": (
         "Rock & Blues Café",
@@ -1025,6 +1043,7 @@ _SOURCE_PRIORITY = {
     "sala_oasis": 0,
     "la_campana_underground": 0,
     "corazon_verde": 0,
+    "eventos_curados": 0,
     "lalata": 0,
     "lalata_entradas": 0,
     "ibercaja_teatro_principal": 3,
@@ -1669,6 +1688,7 @@ def _load_all_sources_parallel(
         get_sala_oasis_events,
         get_la_campana_underground_events,
         get_corazon_verde_events,
+        get_eventos_curados_events,
         get_elcrapula_events,
         get_zaragoza_events,
         get_creedence_events,
@@ -1761,6 +1781,7 @@ def get_events_cached():
                     get_sala_oasis_events(),
                     get_la_campana_underground_events(),
                     get_corazon_verde_events(),
+                    get_eventos_curados_events(),
                     get_elcrapula_events(),
                     get_zaragoza_events(),
                     get_creedence_events(),
