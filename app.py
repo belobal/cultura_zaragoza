@@ -614,6 +614,19 @@ _VENUE_ALIASES = {
         "La Vía Láctea",
         "la-via-lactea",
     ),
+    # Filmoteca de Zaragoza (Plaza San Carlos 4)
+    "filmoteca-de-zaragoza": (
+        "Filmoteca de Zaragoza",
+        "filmoteca-de-zaragoza",
+    ),
+    "filmoteca-zaragoza": (
+        "Filmoteca de Zaragoza",
+        "filmoteca-de-zaragoza",
+    ),
+    "filmoteca": (
+        "Filmoteca de Zaragoza",
+        "filmoteca-de-zaragoza",
+    ),
     # Rock & Blues Café (SweetCaroline / Aragón en Vivo / conciertos.club)
     "rock-y-blues-cafe": (
         "Rock & Blues Café",

@@ -101,6 +101,10 @@ _KNOWN_COORDS: Dict[str, Tuple[float, float]] = {
     "espacio-la-via-lactea": (41.6511170, -0.8719037),
     "espacio-colectivo-la-via-lactea": (41.6511170, -0.8719037),
     "via-lactea": (41.6511170, -0.8719037),
+    # Filmoteca de Zaragoza — Plaza San Carlos 4, 50001 Zaragoza
+    "filmoteca-de-zaragoza": (41.6515492, -0.8758583),
+    "filmoteca-zaragoza": (41.6515492, -0.8758583),
+    "filmoteca": (41.6515492, -0.8758583),
 }
 
 # If a cached slug is null/missing, try these related keys.
@@ -126,6 +130,8 @@ _COORD_FALLBACKS: Dict[str, str] = {
     "espacio-la-via-lactea": "la-via-lactea",
     "espacio-colectivo-la-via-lactea": "la-via-lactea",
     "via-lactea": "la-via-lactea",
+    "filmoteca-zaragoza": "filmoteca-de-zaragoza",
+    "filmoteca": "filmoteca-de-zaragoza",
 }
 
 
