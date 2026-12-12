@@ -290,6 +290,7 @@
               {% for e in day_events %}
               <li class="event-row">
                 <p class="event-line-1">
+                  {% if e.time_text %}<strong>{{ e.time_text }}</strong> · {% endif %}
                   {% if e.venue %}{{ e.venue }}: {% endif %}
                   {% if e.detail_url %}
                     <a href="{{ e.detail_url }}" target="_blank" rel="noreferrer">{{ e.title }}</a>
@@ -303,9 +304,6 @@
                     <span>Me interesa</span>
                   </label>
                   <span class="category-tag">{{ e.category }}</span>
-                  {% if e.time_text %}
-                    <span class="muted"><strong>{{ e.time_text }}</strong></span>
-                  {% endif %}
                   {% if e.price_text %}
                     <span class="muted"><strong>{{ e.price_text }}</strong></span>
                   {% endif %}
@@ -548,8 +546,13 @@
           const idxs = new Set(picks());
           const selected = allEvents.filter((_, i) => idxs.has(i));
           selected.sort((a, b) => {
-            const da = a.date_from.localeCompare(b.date_from);
+            const da = String(a.date_from || "").localeCompare(String(b.date_from || ""));
             if (da !== 0) return da;
+            const ta = (a.time_text || "99:99").match(/\d{1,2}:\d{2}/);
+            const tb = (b.time_text || "99:99").match(/\d{1,2}:\d{2}/);
+            const ha = ta ? ta[0].padStart(5, "0") : "99:99";
+            const hb = tb ? tb[0].padStart(5, "0") : "99:99";
+            if (ha !== hb) return ha.localeCompare(hb);
             const va = (a.venue || "").toLowerCase().localeCompare((b.venue || "").toLowerCase(), "es");
             if (va !== 0) return va;
             return (a.title || "").localeCompare(b.title || "", "es");

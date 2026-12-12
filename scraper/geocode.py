@@ -74,6 +74,39 @@ _KNOWN_COORDS: Dict[str, Tuple[float, float]] = {
     "gran-hotel-de-zaragoza-nh-collection": (41.6491310, -0.8816177),
     "centro-civico-estacion-del-norte": (41.6601083, -0.8717459),
     "estacion-del-norte": (41.6601083, -0.8717459),
+    # Centros Cívicos (Ayuntamiento) — pinned from official street addresses
+    # Delicias — Avda. Navarra 54
+    "centro-civico-delicias": (41.6555597, -0.9067569),
+    # Salvador Allende (Las Fuentes) — C/ Florentino Ballesteros 8
+    "centro-civico-salvador-allende-las-fuentes": (41.6447857, -0.8686244),
+    "centro-civico-salvador-allende": (41.6447857, -0.8686244),
+    # Distrito 14 (La Jota) — Plaza La Albada 3
+    "centro-civico-distrito-14-la-jota": (41.6600345, -0.8620226),
+    "centro-civico-la-jota": (41.6600345, -0.8620226),
+    "centro-civico-distrito-14": (41.6600345, -0.8620226),
+    # La Cartuja Baja — C/ Autonomía de Aragón 21
+    "centro-civico-la-cartuja-baja": (41.6055458, -0.8245454),
+    "centro-civico-la-cartuja": (41.6055458, -0.8245454),
+    # Joaquín Carbonell (Casetas) — Plaza España 1
+    "centro-civico-joaquin-carbonell-casetas": (41.719628, -1.0269351),
+    "centro-civico-casetas": (41.719628, -1.0269351),
+    "centro-civico-joaquin-carbonell": (41.719628, -1.0269351),
+    # Manuel Vázquez Guardiola (Oliver) — C/ Antonio Leyva 87
+    "centro-civico-manuel-vazquez-guardiola-oliver": (41.6512044, -0.9293854),
+    "centro-civico-manuel-vazquez-guardiola": (41.6512044, -0.9293854),
+    "centro-civico-oliver": (41.6512044, -0.9293854),
+    # Teodoro Sánchez Punter (San José) — Plaza Mayor 2
+    "centro-civico-teodoro-sanchez-punter-san-jose": (41.6383163, -0.8734355),
+    "centro-civico-teodoro-sanchez-punter": (41.6383163, -0.8734355),
+    # Río Ebro / Edificio Fernández Ordóñez — C/ María Zambrano 56 (Actur)
+    "centro-civico-rio-ebro-edificio-fernandez-ordonez": (41.676829, -0.889154),
+    "centro-civico-rio-ebro": (41.676829, -0.889154),
+    "edificio-fernandez-ordonez": (41.676829, -0.889154),
+    # La Almozara — Avda. Puerta de Sancho 30
+    "centro-civico-la-almozara": (41.6619314, -0.9007511),
+    # Santa Isabel — Calle el Baile
+    "centro-civico-santa-isabel": (41.6662503, -0.8306444),
+
     "la-lata-de-bombillas": (41.654843, -0.878602),
     "sala-lopez": (41.6584954, -0.8748586),
     "sala-lopez-zaragoza": (41.6584954, -0.8748586),
@@ -278,6 +311,31 @@ def _geocode_nominatim(venue_name: str, query_city: str = "Zaragoza") -> Optiona
 
     if "estacion del norte" in venue_norm.lower() or "estación del norte" in venue_norm.lower():
         queries.insert(0, "Centro Cívico Estación del Norte, Zaragoza")
+
+    # Centros Cívicos — prefer official street queries over ambiguous names.
+    vn = venue_norm.lower()
+    if "centro civico" in vn or "centro cívico" in venue_name.lower():
+        if "delicias" in vn:
+            queries.insert(0, "Avenida de Navarra 54, 50010 Zaragoza, España")
+        elif "salvador allende" in vn or "las fuentes" in vn:
+            queries.insert(0, "Calle Florentino Ballesteros 8, Zaragoza, España")
+        elif "distrito 14" in vn or "la jota" in vn:
+            queries.insert(0, "Plaza La Albada 3, Zaragoza, España")
+        elif "cartuja" in vn:
+            queries.insert(0, "Calle Autonomía de Aragón 21, 50720 Zaragoza, España")
+        elif "casetas" in vn or "joaquin carbonell" in vn or "joaquín carbonell" in venue_name.lower():
+            queries.insert(0, "Plaza de España, Casetas, Zaragoza, España")
+        elif "oliver" in vn or "vazquez guardiola" in vn or "vázquez guardiola" in venue_name.lower():
+            queries.insert(0, "Calle Antonio Leyva 87, Zaragoza, España")
+        elif "teodoro" in vn or "sanchez punter" in vn or "sánchez punter" in venue_name.lower():
+            queries.insert(0, "Plaza Mayor, San José, Zaragoza, España")
+        elif "rio ebro" in vn or "río ebro" in venue_name.lower() or "fernandez ordonez" in vn:
+            queries.insert(0, "Calle María Zambrano 56, 50018 Zaragoza, España")
+        elif "almozara" in vn:
+            queries.insert(0, "Avenida Puerta de Sancho 30, Zaragoza, España")
+        elif "santa isabel" in vn:
+            queries.insert(0, "Calle el Baile, Santa Isabel, Zaragoza, España")
+
 
     if "salamero" in venue_norm.lower():
         queries.insert(0, "Plaza Salamero, Zaragoza")
