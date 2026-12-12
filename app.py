@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import date, datetime, timedelta
 from itertools import groupby
 from pathlib import Path
-from typing import Callable, DefaultDict, Dict, List, Optional, Tuple
+from typing import Any, Callable, DefaultDict, Dict, List, Optional, Tuple
 
 # Ensure _strptime is fully initialized on the main thread (avoids race under ThreadPoolExecutor).
 datetime.strptime("2000-01-01", "%Y-%m-%d")
@@ -2156,15 +2156,15 @@ def _sort_events_for_export(events: List[dict]) -> List[dict]:
 
 
 def _event_details_line(ev: dict) -> str:
-    """Venue · time · price for export rows (day is shown in section header)."""
+    """Time · venue · price for export rows (day is shown in section header)."""
     parts: List[str] = []
     venue = (ev.get("venue") or "").strip()
     time_text = (ev.get("time_text") or "").strip()
     price_disp = _event_price_display(ev)
-    if venue:
-        parts.append(venue)
     if time_text:
         parts.append(time_text)
+    if venue:
+        parts.append(venue)
     if price_disp:
         parts.append(price_disp)
     return " · ".join(parts)
@@ -2275,20 +2275,31 @@ def _event_start_hhmm(e: dict) -> str:
     return min(times)
 
 
+def _sort_day_key(value: Any) -> str:
+    """Normalize date / date-like values for stable chronological sorting."""
+    if isinstance(value, datetime):
+        return value.date().isoformat()
+    if isinstance(value, date):
+        return value.isoformat()
+    raw = str(value or "").strip()
+    return raw[:10] if len(raw) >= 10 else raw
+
+
 def _sort_key_date_time_venue(e: dict, day_field: str = "date_from") -> tuple:
     """
     Day, then start time, then venue (case-insensitive), then title.
     Events without a clock time sort after timed events that day.
     Events with no venue name sort after those with a venue at the same time.
     """
-    d = e.get(day_field)
+    day_key = _sort_day_key(e.get(day_field))
     start = _event_start_hhmm(e)
-    missing_time = 0 if start else 1
+    # Empty start → after any real HH:MM ("99:99" sorts after "23:59").
+    time_key = start or "99:99"
     v = (e.get("venue") or "").strip().lower()
     t = (e.get("title") or "").lower()
     if v:
-        return (d, missing_time, start, 0, v, t)
-    return (d, missing_time, start, 1, "", t)
+        return (day_key, time_key, 0, v, t)
+    return (day_key, time_key, 1, "", t)
 
 
 def _group_events_by_day(

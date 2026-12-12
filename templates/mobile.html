@@ -568,11 +568,10 @@
             <h2>{{ day|fmt_long_es }}</h2>
             {% for e in day_events %}
               <article class="event">
-                <h3>{{ e.title }}</h3>
+                <h3>{% if e.time_text %}<span class="event-time">{{ e.time_text }}</span> · {% endif %}{{ e.title }}</h3>
                 <p class="meta">
                   {% if e.category %}<span class="category-tag">{{ e.category }}</span>{% endif %}
                   {% if e.venue %}<span>{{ e.venue }}</span>{% endif %}
-                  {% if e.time_text %}<span>{{ e.time_text }}</span>{% endif %}
                   {% if e.price_text %}<span>{{ e.price_text }}</span>{% endif %}
                 </p>
                 {% if e.detail_url %}
