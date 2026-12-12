@@ -1,5 +1,5 @@
 /* Minimal service worker: offline shell for the mobile agenda. */
-const CACHE = "cultura-zgz-v2";
+const CACHE = "cultura-zgz-v3";
 const PRECACHE = ["/m", "/favicon.png", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {

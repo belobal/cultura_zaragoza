@@ -78,13 +78,46 @@
         font-size: 0.78rem;
         color: var(--muted);
       }
-      .desktop-link {
+      .top-links {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+      .top-links a {
         font-size: 0.75rem;
         color: var(--brand);
         text-decoration: none;
         white-space: nowrap;
-        padding: 6px 0;
+        padding: 2px 0;
       }
+      .top-links a:hover { text-decoration: underline; text-underline-offset: 2px; }
+      .curated-hint {
+        margin: 0 0 14px;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface);
+        font-size: 0.82rem;
+        color: var(--muted);
+        line-height: 1.4;
+      }
+      .curated-hint a {
+        color: var(--brand);
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+      .app-footer {
+        margin: 22px 0 8px;
+        padding-top: 14px;
+        border-top: 1px solid var(--line);
+        font-size: 0.75rem;
+        color: var(--muted);
+        line-height: 1.45;
+      }
+      .app-footer a { color: var(--brand); }
       .week-range {
         font-size: 0.8rem;
         color: var(--muted);
@@ -424,7 +457,10 @@
             <p>Agenda por fechas, lugares y tipos</p>
           </div>
         </div>
-        <a class="desktop-link" href="/">Web completa</a>
+        <nav class="top-links" aria-label="Enlaces">
+          <a href="/">Web completa</a>
+          <a href="https://belo.elebe.at/ZaC/" target="_blank" rel="noopener noreferrer">Agenda alternativa</a>
+        </nav>
       </header>
 
       <form method="get" action="/m" id="filters-form">
@@ -522,6 +558,11 @@
         ({{ date_from|fmt_long_es }} — {{ date_to|fmt_long_es }})
       </p>
 
+      <p class="curated-hint">
+        ¿Falta un evento?
+        <a href="https://belo.elebe.at/ZaC/" target="_blank" rel="noopener noreferrer">Propón o publica en la agenda alternativa</a>
+      </p>
+
       {% if events %}
         {% for day, day_events in events_by_day %}
           <section class="day-block" id="day-{{ day.isoformat() }}" data-day="{{ day.isoformat() }}">
@@ -548,6 +589,14 @@
           Prueba otras fechas, lugares o tipos.
         </div>
       {% endif %}
+
+      <footer class="app-footer" role="contentinfo">
+        <a href="https://belo.elebe.at/ZaC/" target="_blank" rel="noopener noreferrer">Agenda alternativa</a>
+        — propuestas y publicación de eventos.
+        {% if code_updated_at %}
+        <br />Última actualización del código: {{ code_updated_at|fmt_long_es }}.
+        {% endif %}
+      </footer>
     </div>
 
     <div class="dock">
