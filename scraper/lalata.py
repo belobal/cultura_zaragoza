@@ -448,26 +448,18 @@ def scrape_events_list() -> List[Dict[str, Any]]:
 
 def get_events() -> List[Dict[str, Any]]:
     ttl = int(os.environ.get("EVENT_CACHE_TTL_SECONDS", str(DEFAULT_TTL_SECONDS)))
-    from scraper.cache_policy import get_disk_events, prefer_stale_cache
+    from scraper.cache_policy import STALE_TTL_SECONDS, get_disk_events
 
     cached = get_disk_events(_load_cache, ttl)
     if cached is not None:
         fut = _future_events_only(cached)
         if fut:
             return fut
-        # Caché con eventos ya pasados (p. ej. solo el HTML viejo del calendario).
-        # Keep serving empty-future cache on the request path; refresh when forced.
-        if cached and not prefer_stale_cache():
-            try:
-                CACHE_FILE.unlink()
-            except Exception:
-                pass
-        elif cached and prefer_stale_cache():
-            return []
     try:
         events = scrape_events_list()
     except Exception:
         events = []
     if events:
         _save_cache(events)
-    return events
+        return events
+    return _future_events_only(_load_cache(STALE_TTL_SECONDS) or [])

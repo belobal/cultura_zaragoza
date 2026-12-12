@@ -185,7 +185,7 @@ def _next_page_url(html: str) -> Optional[str]:
 
 def scrape_events_list() -> List[Dict[str, Any]]:
     # Walk list pagination a few pages, then horizon-filter.
-    max_pages = int(os.environ.get("ARAGONENVIVO_MAX_PAGES", "3"))
+    max_pages = int(os.environ.get("ARAGONENVIVO_MAX_PAGES", "10"))
     html = _fetch(BASE_URL)
     all_events: List[Dict[str, Any]] = []
     seen_urls: set[str] = set()

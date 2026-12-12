@@ -500,9 +500,8 @@ def get_events() -> List[Dict[str, Any]]:
     """
     Return curated events. If no JSON/CSV source is configured, returns [].
 
-    Unlike other scrapers, this source does not use prefer_stale_cache(): the
-    hosted JSON is meant to change without redeploying, so an expired disk
-    cache must trigger a live fetch. Stale disk is only a fallback on error.
+    Expired disk cache triggers a live fetch so hosted JSON edits show up
+    without redeploying. Stale disk is only a fallback on error.
     """
     ttl = int(
         os.environ.get(
@@ -510,18 +509,15 @@ def get_events() -> List[Dict[str, Any]]:
             os.environ.get("EVENT_CACHE_TTL_SECONDS", str(DEFAULT_TTL_SECONDS)),
         )
     )
-    from scraper.cache_policy import STALE_TTL_SECONDS, prefer_stale_cache
+    from scraper.cache_policy import STALE_TTL_SECONDS
 
     if not _configured_sources():
         return []
 
-    # Fresh-by-TTL disk hit (also used by the aggregator's fast warm pass).
     cached = _load_cache(ttl)
     if cached is not None:
         return cached
 
-    # Request path with prefer_stale: still try a quick live fetch first so
-    # edits to eventos.json appear without waiting for the warm thread.
     try:
         events = scrape_events()
     except Exception:
@@ -530,10 +526,4 @@ def get_events() -> List[Dict[str, Any]]:
         _save_cache(events)
         return events
 
-    # Network failed → last known good (or empty).
-    stale = _load_cache(STALE_TTL_SECONDS)
-    if stale is not None:
-        return stale
-    if prefer_stale_cache():
-        return []
-    return []
+    return _load_cache(STALE_TTL_SECONDS) or []

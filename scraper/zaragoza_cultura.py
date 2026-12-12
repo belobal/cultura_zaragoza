@@ -29,12 +29,11 @@ CACHE_FILE = CACHE_DIR / "zaragoza_cultura_events.json"
 
 DEFAULT_TTL_SECONDS = 60 * 60
 _CACHE_SCHEMA_VERSION = 2
-# Sequential detail pages with timeout=30 used to hang for many minutes on cold cache.
-_HTTP_TIMEOUT = float(os.environ.get("FETCH_TIMEOUT", "8"))
-_DETAIL_TIMEOUT = float(os.environ.get("ZARAGOZA_CULTURA_DETAIL_TIMEOUT", "5"))
-_DETAIL_WORKERS = int(os.environ.get("ZARAGOZA_CULTURA_DETAIL_WORKERS", "4"))
-_DETAIL_BUDGET_SECONDS = float(os.environ.get("ZARAGOZA_CULTURA_DETAIL_BUDGET", "20"))
-_MAX_DETAIL_IDS = int(os.environ.get("ZARAGOZA_CULTURA_MAX_IDS", "40"))
+_HTTP_TIMEOUT = float(os.environ.get("FETCH_TIMEOUT", "12"))
+_DETAIL_TIMEOUT = float(os.environ.get("ZARAGOZA_CULTURA_DETAIL_TIMEOUT", "12"))
+_DETAIL_WORKERS = int(os.environ.get("ZARAGOZA_CULTURA_DETAIL_WORKERS", "8"))
+# 0 = no limit.
+_MAX_DETAIL_IDS = int(os.environ.get("ZARAGOZA_CULTURA_MAX_IDS", "0"))
 
 SOURCE = "zaragoza_cultura"
 CATEGORY_NAME = "Zaragoza Cultura"
@@ -380,33 +379,29 @@ def _fetch_one_detail(event_id: str) -> Optional[Dict[str, Any]]:
 
 def _scrape_events_list() -> List[Dict[str, Any]]:
     list_html = _fetch(LIST_URL)
-    ids = _extract_event_ids(list_html)[: max(1, _MAX_DETAIL_IDS)]
+    ids = _extract_event_ids(list_html)
+    if _MAX_DETAIL_IDS > 0:
+        ids = ids[:_MAX_DETAIL_IDS]
     events: List[Dict[str, Any]] = []
     seen: Set[str] = set()
     if not ids:
         return events
 
     workers = max(1, min(_DETAIL_WORKERS, len(ids)))
-    ex = ThreadPoolExecutor(max_workers=workers)
-    try:
+    with ThreadPoolExecutor(max_workers=workers) as ex:
         future_map = {ex.submit(_fetch_one_detail, eid): eid for eid in ids}
-        try:
-            for fut in as_completed(future_map, timeout=max(1.0, _DETAIL_BUDGET_SECONDS)):
-                try:
-                    ev = fut.result()
-                except Exception:
-                    continue
-                if not ev:
-                    continue
-                url = ev.get("detail_url") or ""
-                if url in seen:
-                    continue
-                seen.add(url)
-                events.append(ev)
-        except TimeoutError:
-            pass
-    finally:
-        ex.shutdown(wait=False, cancel_futures=True)
+        for fut in as_completed(future_map):
+            try:
+                ev = fut.result()
+            except Exception:
+                continue
+            if not ev:
+                continue
+            url = ev.get("detail_url") or ""
+            if url in seen:
+                continue
+            seen.add(url)
+            events.append(ev)
 
     events.sort(key=lambda e: (e["date_from"], e["title"]))
     return events
@@ -414,7 +409,7 @@ def _scrape_events_list() -> List[Dict[str, Any]]:
 
 def get_events() -> List[Dict[str, Any]]:
     ttl = int(os.environ.get("EVENT_CACHE_TTL_SECONDS", str(DEFAULT_TTL_SECONDS)))
-    from scraper.cache_policy import get_disk_events
+    from scraper.cache_policy import STALE_TTL_SECONDS, get_disk_events
 
     cached = get_disk_events(_load_cache, ttl)
     if cached is not None:
@@ -426,7 +421,5 @@ def get_events() -> List[Dict[str, Any]]:
     if events:
         _save_cache(events)
         return events
-    # Prefer stale cache over empty when the detail crawl is cut short.
-    stale = _load_cache(ttl, ignore_ttl=True)
-    return stale or []
+    return _load_cache(STALE_TTL_SECONDS) or []
 
