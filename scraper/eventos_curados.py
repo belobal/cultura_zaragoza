@@ -31,8 +31,9 @@ CACHE_FILE = CACHE_DIR / "eventos_curados_events.json"
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 DEFAULT_LOCAL_CSV = DATA_DIR / "eventos_curados.csv"
 DEFAULT_LOCAL_JSON = DATA_DIR / "eventos_curados.json"
-# Curated feed is edited live; keep TTL short and do not prefer 48h-stale disk.
-DEFAULT_TTL_SECONDS = 60 * 5
+# Curated feed is edited occasionally; longer TTL keeps cold loads fast.
+# Override with CURATED_EVENTS_TTL_SECONDS when updates should appear sooner.
+DEFAULT_TTL_SECONDS = 60 * 60
 _CACHE_SCHEMA_VERSION = 2
 
 SOURCE = "eventos_curados"

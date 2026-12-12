@@ -421,8 +421,11 @@ def create_app() -> Flask:
 _EVENTS_CACHE = None
 _EVENTS_CACHE_AT: Optional[float] = None
 _EVENTS_CACHE_LOCK = threading.Lock()
-# Keep memory cache short so curated JSON edits appear without restarting the app.
-_EVENTS_CACHE_TTL_SECONDS = float(os.environ.get("EVENTS_CACHE_TTL_SECONDS", "300"))
+_EVENTS_CACHE_REFRESHING = False
+# Memory TTL: long enough that routine browsing stays fast. Curated JSON
+# edits appear after expiry (or sooner via background refresh). Override with
+# EVENTS_CACHE_TTL_SECONDS.
+_EVENTS_CACHE_TTL_SECONDS = float(os.environ.get("EVENTS_CACHE_TTL_SECONDS", "3600"))
 
 # Hilos para combinar fuentes en paralelo (mucho más rápido en arranque frío).
 # Keep low on Render free (512MB / 1 worker) to avoid OOM restart loops.
@@ -1785,58 +1788,119 @@ def _maybe_set_events_cache(events: List[dict]) -> None:
             _EVENTS_CACHE_AT = time.time()
 
 
+def _fetch_all_events_blocking() -> List[dict]:
+    """Load every source (parallel by default) and coerce dates. May take seconds."""
+    if os.environ.get("AGGREGATOR_SEQUENTIAL", "0") == "1":
+        events = _merge_source_results(
+            [
+                get_rock_events(),
+                get_lata_events(),
+                get_sala_oasis_events(),
+                get_la_campana_underground_events(),
+                get_corazon_verde_events(),
+                get_eventos_curados_events(),
+                get_elcrapula_events(),
+                get_zaragoza_events(),
+                get_creedence_events(),
+                get_ibercaja_teatro_principal_events(),
+                get_belushi_events(),
+                get_teatro_esquinas_events(),
+                get_conciertos_club_events(),
+                # Extra sources at the end so dedupe keeps earlier sources.
+                get_aragonenvivo_events(),
+                get_bomboyplatillo_events(),
+                get_foodtrucks_events(),
+                get_jardin_de_las_artes_events(),
+                get_fiestas_pilar_events(),
+                get_sotano_magico_events(),
+            ]
+        )
+    else:
+        events = _load_all_sources_parallel()
+    for e in events:
+        _coerce_event_dates(e)
+    # Never pin an empty / no-upcoming list when disk still has agenda items.
+    if _events_cache_score(events)[0] == 0:
+        disk_events = _load_all_sources_parallel(timeout_seconds=2.0, max_workers=4)
+        for e in disk_events:
+            _coerce_event_dates(e)
+        if _events_cache_score(disk_events) > _events_cache_score(events):
+            events = disk_events
+    return events
+
+
+def _refresh_events_cache_background() -> None:
+    """Stale-while-revalidate: refresh sources without blocking the request."""
+    global _EVENTS_CACHE, _EVENTS_CACHE_AT, _EVENTS_CACHE_REFRESHING
+    try:
+        events = _fetch_all_events_blocking()
+        with _EVENTS_CACHE_LOCK:
+            # Prefer a non-empty refresh; keep previous if the pass timed out empty.
+            if events:
+                _EVENTS_CACHE = events
+                _EVENTS_CACHE_AT = time.time()
+            elif _EVENTS_CACHE:
+                # Touch TTL so we do not spin-refresh on every request after a failure.
+                _EVENTS_CACHE_AT = time.time()
+    except Exception:
+        pass
+    finally:
+        with _EVENTS_CACHE_LOCK:
+            _EVENTS_CACHE_REFRESHING = False
+
+
+def _schedule_events_cache_refresh() -> None:
+    global _EVENTS_CACHE_REFRESHING
+    with _EVENTS_CACHE_LOCK:
+        if _EVENTS_CACHE_REFRESHING:
+            return
+        _EVENTS_CACHE_REFRESHING = True
+    threading.Thread(
+        target=_refresh_events_cache_background,
+        daemon=True,
+        name="refresh-events-cache",
+    ).start()
+
+
 def get_events_cached():
     """
-    Pequeña capa de cache en memoria para evitar re-leer el archivo en cada request.
-    El scraping real usa cache en disco.
-    Expira cada EVENTS_CACHE_TTL_SECONDS para recoger cambios del JSON curado.
+    In-memory events cache.
+
+    Fresh hits return immediately. Expired hits return the last known list and
+    refresh in the background (stale-while-revalidate) so page loads stay fast.
+    Only a true cold start (empty cache) blocks on a full scrape.
     """
     global _EVENTS_CACHE, _EVENTS_CACHE_AT
 
     # Treat [] as uncached so a timed-out cold start can retry.
     if _events_cache_fresh():
         return _EVENTS_CACHE
+
     with _EVENTS_CACHE_LOCK:
         if _events_cache_fresh():
             return _EVENTS_CACHE
-        if os.environ.get("AGGREGATOR_SEQUENTIAL", "0") == "1":
-            events = _merge_source_results(
-                [
-                    get_rock_events(),
-                    get_lata_events(),
-                    get_sala_oasis_events(),
-                    get_la_campana_underground_events(),
-                    get_corazon_verde_events(),
-                    get_eventos_curados_events(),
-                    get_elcrapula_events(),
-                    get_zaragoza_events(),
-                    get_creedence_events(),
-                    get_ibercaja_teatro_principal_events(),
-                    get_belushi_events(),
-                    get_teatro_esquinas_events(),
-                    get_conciertos_club_events(),
-                    # Extra sources at the end so dedupe keeps earlier sources.
-                    get_aragonenvivo_events(),
-                    get_bomboyplatillo_events(),
-                    get_foodtrucks_events(),
-                    get_jardin_de_las_artes_events(),
-                    get_fiestas_pilar_events(),
-                    get_sotano_magico_events(),
-                ]
-            )
+        # Have something to show → serve it and refresh later.
+        if _EVENTS_CACHE:
+            stale = _EVENTS_CACHE
+            already = _EVENTS_CACHE_REFRESHING
         else:
-            events = _load_all_sources_parallel()
-        for e in events:
-            _coerce_event_dates(e)
-        # Never pin an empty / no-upcoming list when disk still has agenda items.
-        if _events_cache_score(events)[0] == 0:
-            # One more pass: scrapers prefer stale disk by default.
-            disk_events = _load_all_sources_parallel(timeout_seconds=2.0, max_workers=4)
-            for e in disk_events:
-                _coerce_event_dates(e)
-            if _events_cache_score(disk_events) > _events_cache_score(events):
-                events = disk_events
-        # Never pin an empty list forever (Render cold-start timeouts).
+            stale = None
+            already = False
+
+    if stale is not None:
+        if not already:
+            _schedule_events_cache_refresh()
+        return stale
+
+    # Cold start: must block once.
+    with _EVENTS_CACHE_LOCK:
+        if _events_cache_fresh():
+            return _EVENTS_CACHE
+        if _EVENTS_CACHE:
+            _schedule_events_cache_refresh()
+            return _EVENTS_CACHE
+        events = _fetch_all_events_blocking()
+        # Never pin an empty list forever (cold-start timeouts).
         _EVENTS_CACHE = events or None
         _EVENTS_CACHE_AT = time.time() if _EVENTS_CACHE else None
         return events or []
