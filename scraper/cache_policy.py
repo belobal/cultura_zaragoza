@@ -1,11 +1,13 @@
 """Request vs refresh policy for on-disk event caches.
 
-On Render free tier, scrapers often cannot finish a live refresh within the
-aggregator timeout. Prefer serving expired disk caches on the request path;
-the warm thread can force a live refresh with force_cache_refresh().
+Within TTL and with upcoming events → reuse disk.
+Expired or past-only → scrape again.
 
 Past-only caches are never reused: they hide rooms that still have programme
 online (e.g. El Sótano Mágico) and make the venue filter look empty.
+
+force_cache_refresh() forces scrapers past any short-circuit that still checks
+prefer_stale_cache() (legacy helpers / curated source).
 """
 
 from __future__ import annotations
@@ -21,20 +23,15 @@ _state = threading.local()
 # after a failed live scrape (last-resort fallback).
 STALE_TTL_SECONDS = 10**9
 
-# On the request path, expired caches older than this are not reused even if
-# they still contain a few upcoming rows (avoids serving a months-old Lata
-# / venue agenda while prefer_stale_cache() is on).
-MAX_STALE_SECONDS = 60 * 60 * 48
-
 
 def prefer_stale_cache() -> bool:
-    """True when callers should return expired disk cache instead of scraping."""
+    """True only when not forcing a live refresh (legacy short-circuit hook)."""
     return not getattr(_state, "force_refresh", False)
 
 
 @contextmanager
 def force_cache_refresh() -> Iterator[None]:
-    """Temporarily disable stale-cache short-circuit so scrapers hit the network."""
+    """Temporarily force scrapers to hit the network."""
     prev = getattr(_state, "force_refresh", False)
     _state.force_refresh = True
     try:
@@ -73,22 +70,14 @@ def get_disk_events(
     ttl_seconds: int,
 ) -> Optional[List[Dict[str, Any]]]:
     """
-    Return disk cache when it still has upcoming events.
+    Return disk cache when it is still within TTL and has upcoming events.
 
-    - Within TTL and with upcoming rows → return it.
-    - Expired but ≤ MAX_STALE_SECONDS old with upcoming rows → return it
-      when prefer_stale_cache().
-    - Past-only, empty, or too old → None so the caller scrapes again.
+    Expired, empty, or past-only → None so the caller scrapes again.
+    When force_cache_refresh() is active, always return None.
     """
-    cached = load_cache(ttl_seconds)
-    if cached is not None:
-        if has_upcoming_events(cached):
-            return cached
-        # Fresh-by-TTL but everything is in the past → refresh.
-        return None
     if not prefer_stale_cache():
         return None
-    stale = load_cache(MAX_STALE_SECONDS)
-    if stale is None or not has_upcoming_events(stale):
-        return None
-    return stale
+    cached = load_cache(ttl_seconds)
+    if cached is not None and has_upcoming_events(cached):
+        return cached
+    return None

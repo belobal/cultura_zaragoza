@@ -6,6 +6,7 @@ Webapp en Flask para consultar la agenda cultural de Zaragoza combinando:
 - [Aragón en Vivo](https://aragonenvivo.com/eventos/) (eventos en Zaragoza; se deduplican si ya vienen de la sala)
 - [Sala Creedence](https://creedencesound.com/sala-creedence-conciertos-y-sesiones)
 - [Zaragoza Cultura (Ayuntamiento)](https://www.zaragoza.es/sede/servicio/cultura/)
+- [Centros Cívicos (Ayuntamiento)](https://www.zaragoza.es/sede/portal/centroscivicos/servicio/cultura/evento/list?idPortal=7) (solo música/conciertos y teatro)
 - [Conciertos.Club Zaragoza](https://conciertos.club/zaragoza) (agenda transversal de conciertos y salas)
 - [La Lata de Bombillas](https://lalatadebombillas.es/) (The Events Calendar) y su [web de venta de entradas](https://entradas.lalatadebombillas.es/web/?menu=36&pagina=&siteID=latadebombillas) (enlaces a taquilla propia, Dice, Enterticket, etc.). Se prioriza frente a Conciertos.Club
 - [Sala Oasis](https://www.salaoasis.com/agenda-oasis/) (agenda EventON). Se prioriza frente a Conciertos.Club, que anuncia los mismos conciertos
@@ -26,7 +27,7 @@ pip install -r requirements.txt
 
 ## Despliegue e instalación Android (APK)
 
-Ver **[DEPLOY.md](DEPLOY.md)**: hosting gratuito en Render (HTTPS) + empaquetado con PWABuilder.
+Ver **[DEPLOY.md](DEPLOY.md)**: despliegue en servidor propio (HTTPS) + empaquetado APK con PWABuilder.
 
 ## Endpoint JSON
 
@@ -43,6 +44,7 @@ Ficheros de eventos:
 - `cache/lalata_events.json`
 - `cache/sala_oasis_events.json`
 - `cache/zaragoza_cultura_events.json`
+- `cache/centros_civicos_events.json`
 - `cache/creedence_events.json`
 - `cache/conciertos_club_events.json`
 - `cache/elcrapula_events.json`
@@ -50,8 +52,9 @@ Ficheros de eventos:
 
 
 - `EVENT_CACHE_TTL_SECONDS` (por defecto: 3600 segundos)
-- `CENTROS_CIVICOS_HORIZON_DAYS` (por defecto: **90**; solo se incluyen actividades que se solapan con *hoy* → *hoy + N días*)
-- `AGGREGATOR_MAX_WORKERS` (por defecto: **8**; hilos al combinar fuentes en paralelo)
+- `CENTROS_CIVICOS_HORIZON_DAYS` (por defecto: **90**)
+- `AGGREGATOR_MAX_WORKERS` (por defecto: **12**)
+- `AGGREGATOR_FETCH_TIMEOUT_SECONDS` (por defecto: **120**)
 - `AGGREGATOR_SEQUENTIAL=1` fuerza carga secuencial (solo depuración)
 - `CURATED_EVENTS_JSON_URL` — URL pública de un JSON de agenda alternativa (recomendado)
 - `CURATED_EVENTS_JSON_PATH` / `CURATED_EVENTS_CSV_PATH` — ficheros locales opcionales

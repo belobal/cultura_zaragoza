@@ -37,6 +37,7 @@ from scraper.sala_oasis import get_events as get_sala_oasis_events
 from scraper.la_campana_underground import get_events as get_la_campana_underground_events
 from scraper.corazon_verde import get_events as get_corazon_verde_events
 from scraper.eventos_curados import get_events as get_eventos_curados_events
+from scraper.centros_civicos import get_events as get_centros_civicos_events
 from scraper.cache_policy import force_cache_refresh
 
 
@@ -388,21 +389,17 @@ def create_app() -> Flask:
             },
         )
 
-    # Warm scrapers in background so the first user request does not hit
-    # Render's ~60s edge timeout (502 Bad Gateway on cold start).
-    # Keep this light: free-tier OOM from many parallel scrapes causes restart loops.
+    # Warm scrapers in background: disk first, then a full live refresh.
     def _warm_events_cache() -> None:
         global _EVENTS_CACHE
         try:
-            # Fast pass: serve expired disk caches (no network) so the UI is never empty.
-            fast_events = _load_all_sources_parallel(timeout_seconds=1.0, max_workers=4)
+            fast_events = _load_all_sources_parallel()
             if fast_events:
                 for e in fast_events:
                     _coerce_event_dates(e)
                 _maybe_set_events_cache(fast_events)
-            # Full pass: force live refresh when TTL expired (capped workers/time).
             with force_cache_refresh():
-                events = _load_all_sources_parallel(timeout_seconds=45, max_workers=3)
+                events = _load_all_sources_parallel()
             for e in events:
                 _coerce_event_dates(e)
             _maybe_set_events_cache(events)
@@ -427,12 +424,10 @@ _EVENTS_CACHE_REFRESHING = False
 # EVENTS_CACHE_TTL_SECONDS.
 _EVENTS_CACHE_TTL_SECONDS = float(os.environ.get("EVENTS_CACHE_TTL_SECONDS", "3600"))
 
-# Hilos para combinar fuentes en paralelo (mucho más rápido en arranque frío).
-# Keep low on Render free (512MB / 1 worker) to avoid OOM restart loops.
-_AGGREGATOR_MAX_WORKERS = int(os.environ.get("AGGREGATOR_MAX_WORKERS", "4"))
-# Hard cap so a slow source cannot push the HTTP response past Render's gateway limit.
+# Parallel source fetch (override via env if needed).
+_AGGREGATOR_MAX_WORKERS = int(os.environ.get("AGGREGATOR_MAX_WORKERS", "12"))
 _AGGREGATOR_FETCH_TIMEOUT_SECONDS = float(
-    os.environ.get("AGGREGATOR_FETCH_TIMEOUT_SECONDS", "8.0")
+    os.environ.get("AGGREGATOR_FETCH_TIMEOUT_SECONDS", "120.0")
 )
 
 _MONTHS_ES = (
@@ -1715,6 +1710,7 @@ def _load_all_sources_parallel(
         get_ibercaja_teatro_principal_events,
         get_belushi_events,
         get_teatro_esquinas_events,
+        get_centros_civicos_events,
         get_conciertos_club_events,
         # Extra sources at the end so dedupe keeps earlier sources.
         get_aragonenvivo_events,
@@ -1745,7 +1741,6 @@ def _load_all_sources_parallel(
             except Exception:
                 chunks[idx] = []
     finally:
-        # Cancel stragglers so orphan scrapes cannot pile up and OOM the free dyno.
         ex.shutdown(wait=False, cancel_futures=True)
     return _merge_source_results(chunks)
 
@@ -1805,6 +1800,7 @@ def _fetch_all_events_blocking() -> List[dict]:
                 get_ibercaja_teatro_principal_events(),
                 get_belushi_events(),
                 get_teatro_esquinas_events(),
+                get_centros_civicos_events(),
                 get_conciertos_club_events(),
                 # Extra sources at the end so dedupe keeps earlier sources.
                 get_aragonenvivo_events(),
@@ -1821,7 +1817,7 @@ def _fetch_all_events_blocking() -> List[dict]:
         _coerce_event_dates(e)
     # Never pin an empty / no-upcoming list when disk still has agenda items.
     if _events_cache_score(events)[0] == 0:
-        disk_events = _load_all_sources_parallel(timeout_seconds=2.0, max_workers=4)
+        disk_events = _load_all_sources_parallel()
         for e in disk_events:
             _coerce_event_dates(e)
         if _events_cache_score(disk_events) > _events_cache_score(events):
