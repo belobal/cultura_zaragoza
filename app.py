@@ -419,10 +419,11 @@ _EVENTS_CACHE = None
 _EVENTS_CACHE_AT: Optional[float] = None
 _EVENTS_CACHE_LOCK = threading.Lock()
 _EVENTS_CACHE_REFRESHING = False
-# Memory TTL: long enough that routine browsing stays fast. Curated JSON
-# edits appear after expiry (or sooner via background refresh). Override with
+# Memory TTL: short so curated JSON edits (ZaC) show up soon. Expired hits
+# still serve the last list immediately and refresh in the background
+# (stale-while-revalidate), so page loads stay fast. Override with
 # EVENTS_CACHE_TTL_SECONDS.
-_EVENTS_CACHE_TTL_SECONDS = float(os.environ.get("EVENTS_CACHE_TTL_SECONDS", "3600"))
+_EVENTS_CACHE_TTL_SECONDS = float(os.environ.get("EVENTS_CACHE_TTL_SECONDS", "300"))
 
 # Parallel source fetch (override via env if needed).
 _AGGREGATOR_MAX_WORKERS = int(os.environ.get("AGGREGATOR_MAX_WORKERS", "12"))
