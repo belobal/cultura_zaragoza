@@ -1050,7 +1050,6 @@ _SOURCE_PRIORITY = {
     # Prefer the venue's own agenda when the same show appears elsewhere.
     "rockandbluescafe": 0,
     "creedence": 0,
-    "belushi": 0,
     "teatro_esquinas": 0,
     "sotano_magico": 0,
     "foodtrucks": 0,
@@ -1065,8 +1064,11 @@ _SOURCE_PRIORITY = {
     # City-wide / transversal aggregators lose to venue scrapers.
     "fiestas_pilar": 7,
     "conciertos_club": 8,
+    # Venue ticket sites are thinner than Aragón en Vivo (fuller title + price).
     "aragonenvivo": 9,
-    "bomboyplatillo": 10,
+    "belushi": 10,
+    "elcrapula": 10,
+    "bomboyplatillo": 11,
 }
 
 
@@ -1229,6 +1231,31 @@ def _significant_title_tokens(title: str) -> set:
     return out
 
 
+def _title_match_variants(title: str) -> List[str]:
+    """
+    Variants used for near-duplicate checks.
+    Aragón en Vivo often uses "ARTIST – SHOW"; Belushi tickets often use only SHOW.
+    Keep both dash sides so either form can match.
+    """
+    raw = (title or "").strip()
+    if not raw:
+        return []
+    out: List[str] = []
+    seen: set[str] = set()
+
+    def _add(s: str) -> None:
+        n = _norm_title_for_dedupe(s)
+        if n and n not in seen:
+            seen.add(n)
+            out.append(n)
+
+    _add(_title_simplified_for_similarity(raw))
+    _add(raw)
+    for part in re.split(r"\s+[-–—]\s+", raw):
+        _add(part)
+    return out
+
+
 def _titles_near_duplicate(a: str, b: str) -> bool:
     """
     True when titles are almost the same, differing mainly in qualifiers.
@@ -1236,25 +1263,31 @@ def _titles_near_duplicate(a: str, b: str) -> bool:
     significant tokens contained in the longer (e.g. Belushi "2 KINDERS"
     vs Ayuntamiento "Mariano… 2 kinder güenos").
     """
-    sa = _title_simplified_for_similarity(a)
-    sb = _title_simplified_for_similarity(b)
-    if not sa or not sb:
+    va = _title_match_variants(a)
+    vb = _title_match_variants(b)
+    if not va or not vb:
         return False
-    if sa == sb:
-        return True
-    if sa in sb or sb in sa:
-        # Guard: require at least 3 chars to avoid noise like "dj"
-        return min(len(sa), len(sb)) >= 3
-    ta, tb = set(sa.split()), set(sb.split())
-    if ta and tb:
-        inter = len(ta & tb)
-        union = len(ta | tb)
-        jacc = inter / union if union else 0.0
-        if jacc >= 0.85 and min(len(ta), len(tb)) >= 2:
-            return True
+    for sa in va:
+        for sb in vb:
+            if sa == sb:
+                return True
+            if (sa in sb or sb in sa) and min(len(sa), len(sb)) >= 3:
+                return True
+            ta, tb = set(sa.split()), set(sb.split())
+            if ta and tb:
+                inter = len(ta & tb)
+                union = len(ta | tb)
+                jacc = inter / union if union else 0.0
+                if jacc >= 0.85 and min(len(ta), len(tb)) >= 2:
+                    return True
 
     sa_tok = _significant_title_tokens(a)
     sb_tok = _significant_title_tokens(b)
+    # Also try significant tokens of the show side after a dash.
+    for part in re.split(r"\s+[-–—]\s+", (a or "").strip())[1:]:
+        sa_tok |= _significant_title_tokens(part)
+    for part in re.split(r"\s+[-–—]\s+", (b or "").strip())[1:]:
+        sb_tok |= _significant_title_tokens(part)
     if not sa_tok or not sb_tok:
         return False
     small, large = (sa_tok, sb_tok) if len(sa_tok) <= len(sb_tok) else (sb_tok, sa_tok)
@@ -1319,6 +1352,7 @@ def _prefer_event_in_dedupe_pair(keep_i: int, other_j: int, events: List[dict]) 
     Return the index to keep between two near-duplicate events.
     Prefer specific categories over Espectáculos. Sala Oasis and La Lata
     beat conciertos.club even when only the aggregator has a clock time.
+    At Belushi / El Refugio del Crápula, Aragón en Vivo beats the ticket-site feed.
     Otherwise prefer timed / shorter-span listings, then venue-owned sources,
     else the simpler title.
     """
@@ -1331,6 +1365,12 @@ def _prefer_event_in_dedupe_pair(keep_i: int, other_j: int, events: List[dict]) 
             winner = keep_i if pi < pj else other_j
             if (events[winner].get("source") or "").strip() != "conciertos_club":
                 return winner
+    if si != sj and "aragonenvivo" in (si, sj):
+        ticket = sj if si == "aragonenvivo" else si
+        if ticket in _AE_OVER_TICKET_VENUES and (
+            _is_ae_over_ticket_venue(ei, ticket) or _is_ae_over_ticket_venue(ej, ticket)
+        ):
+            return keep_i if si == "aragonenvivo" else other_j
     ci, cj = _category_genericity(ei), _category_genericity(ej)
     if ci != cj:
         return keep_i if ci < cj else other_j
@@ -1519,6 +1559,76 @@ def _drop_conciertos_club_if_duplicate_sala(events: List[dict]) -> List[dict]:
     return [e for i, e in enumerate(events) if i not in remove]
 
 
+# Ticket-site scrapers that lose to Aragón en Vivo at the same venue/slot.
+_AE_OVER_TICKET_VENUES = {
+    "belushi": {
+        "slugs": {"belushi", "belushi-club-de-comedia"},
+        "needles": ("belushi",),
+    },
+    "elcrapula": {
+        "slugs": {
+            "el-refugio-del-crapula",
+            "refugio-del-crapula",
+            "elcrapula",
+        },
+        "needles": ("crapula",),
+    },
+}
+
+
+def _is_ae_over_ticket_venue(e: dict, ticket_source: str) -> bool:
+    cfg = _AE_OVER_TICKET_VENUES.get(ticket_source)
+    if not cfg:
+        return False
+    vs = (e.get("venue_slug") or "").strip().lower()
+    if vs in cfg["slugs"]:
+        return True
+    hay = f"{vs} {(e.get('venue') or '').lower()}"
+    return any(n in hay for n in cfg["needles"])
+
+
+def _is_belushi_venue(e: dict) -> bool:
+    return _is_ae_over_ticket_venue(e, "belushi")
+
+
+def _drop_ticket_if_aragonenvivo_same_slot(events: List[dict]) -> List[dict]:
+    """
+    At Belushi / El Refugio del Crápula, Aragón en Vivo has fuller titles and prices.
+    Drop the ticket-site copy of the same day+time slot.
+    """
+    groups: DefaultDict[Tuple[str, str, str], List[int]] = defaultdict(list)
+    for i, e in enumerate(events):
+        for ticket_source in _AE_OVER_TICKET_VENUES:
+            if not _is_ae_over_ticket_venue(e, ticket_source):
+                continue
+            d = e.get("date_from")
+            ds = d.isoformat() if hasattr(d, "isoformat") else str(d or "")
+            tt = (e.get("time_text") or "").strip()
+            if not ds:
+                continue
+            groups[(ticket_source, ds, tt)].append(i)
+            break
+
+    remove: set[int] = set()
+    for (ticket_source, _ds, _tt), idxs in groups.items():
+        if len(idxs) < 2:
+            continue
+        has_ae = any(events[i].get("source") == "aragonenvivo" for i in idxs)
+        if not has_ae:
+            continue
+        for i in idxs:
+            if events[i].get("source") == ticket_source:
+                remove.add(i)
+    if not remove:
+        return events
+    return [e for i, e in enumerate(events) if i not in remove]
+
+
+def _drop_belushi_if_aragonenvivo_same_slot(events: List[dict]) -> List[dict]:
+    """Back-compat alias; prefer _drop_ticket_if_aragonenvivo_same_slot."""
+    return _drop_ticket_if_aragonenvivo_same_slot(events)
+
+
 def _extract_hhmm_times(time_text: Optional[str]) -> List[str]:
     """Parse HH:MM tokens from a time_text (supports '17:00 / 20:30')."""
     if not time_text:
@@ -1661,6 +1771,7 @@ def _merge_source_results(chunks: List[List[dict]]) -> List[dict]:
             e["category"] = "Conciertos en Zaragoza"
             e["category_slug"] = "conciertos-en-zaragoza"
     events = _drop_conciertos_club_if_duplicate_sala(events)
+    events = _drop_ticket_if_aragonenvivo_same_slot(events)
     events = _filter_out_deportes(events)
     events = _filter_out_infantil(events)
     events = _filter_out_exposiciones(events)
