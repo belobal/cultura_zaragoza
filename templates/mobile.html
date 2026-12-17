@@ -118,6 +118,24 @@
         line-height: 1.45;
       }
       .app-footer a { color: var(--brand); }
+      .app-footer-qr {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+      .app-footer-qr img {
+        width: 72px;
+        height: 72px;
+        border-radius: 8px;
+        background: #fff;
+        flex-shrink: 0;
+      }
+      .app-footer-qr span {
+        font-size: 0.72rem;
+        line-height: 1.35;
+        color: var(--muted);
+      }
       .week-range {
         font-size: 0.8rem;
         color: var(--muted);
@@ -589,6 +607,17 @@
       {% endif %}
 
       <footer class="app-footer" role="contentinfo">
+        <div class="app-footer-qr" aria-label="Código QR de la agenda">
+          <img
+            src="{{ url_for('qr_eventos_png') }}"
+            alt="Código QR para abrir la agenda"
+            width="72"
+            height="72"
+            loading="lazy"
+            decoding="async"
+          />
+          <span>Escanea o muestra este código para compartir la agenda</span>
+        </div>
         <a href="https://belo.elebe.at/ZaC/" target="_blank" rel="noopener noreferrer">Agenda alternativa</a>
         — propuestas y publicación de eventos.
         {% if code_updated_at %}

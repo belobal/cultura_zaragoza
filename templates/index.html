@@ -124,6 +124,14 @@
         font-size: 13px;
         color: #555;
       }
+      .site-footer-top {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 18px 28px;
+        align-items: flex-start;
+        justify-content: space-between;
+      }
+      .site-footer-sources { flex: 1 1 16rem; min-width: 0; }
       .site-footer h2 {
         margin: 0 0 12px 0;
         font-size: 14px;
@@ -138,6 +146,26 @@
       .site-footer a { color: #3730a3; text-decoration: underline; }
       .site-footer a:hover { color: #1e1b4b; }
       .site-footer .note { margin-top: 12px; font-size: 12px; color: #777; }
+      .footer-qr {
+        flex: 0 0 auto;
+        text-align: center;
+        max-width: 7.5rem;
+      }
+      .footer-qr img {
+        display: block;
+        width: 96px;
+        height: 96px;
+        margin: 0 auto;
+        border-radius: 6px;
+        background: #fff;
+      }
+      .footer-qr span {
+        display: block;
+        margin-top: 6px;
+        font-size: 11px;
+        line-height: 1.35;
+        color: #777;
+      }
       .export-toolbar {
         display: flex;
         flex-wrap: wrap;
@@ -366,32 +394,47 @@
       </section>
 
       <footer class="site-footer" role="contentinfo">
-        <h2>Fuentes</h2>
-        <p class="muted" style="margin: 0 0 10px 0;">
-          Enlaces informativos a las webs de origen. Si conoces otra fuente útil, dímelo.
-        </p>
-        <ul>
-          <li><a href="https://www.rockandbluescafe.com/conciertos/" target="_blank" rel="noopener noreferrer">Rock &amp; Blues Café</a>
-              · <a href="https://www.sweetcaroline.app/programacion8.php" target="_blank" rel="noopener noreferrer">programación SweetCaroline</a></li>
-          <li><a href="https://aragonenvivo.com/eventos/" target="_blank" rel="noopener noreferrer">Aragón en Vivo — eventos</a></li>
-          <li><a href="https://lalatadebombillas.es/" target="_blank" rel="noopener noreferrer">La Lata de Bombillas</a> ·
-              <a href="https://entradas.lalatadebombillas.es/web/?menu=36&amp;pagina=&amp;siteID=latadebombillas" target="_blank" rel="noopener noreferrer">venta de entradas La Lata</a></li>
-          <li><a href="https://creedencesound.com/sala-creedence-conciertos-y-sesiones" target="_blank" rel="noopener noreferrer">Sala Creedence (Creedence Sound)</a></li>
-          <li><a href="https://belushicomedia.com/" target="_blank" rel="noopener noreferrer">Belushi Club de Comedia</a></li>
-          <li><a href="https://elsotanomagico.com/reservas/" target="_blank" rel="noopener noreferrer">El Sótano Mágico — programación</a></li>
-          <li><a href="https://www.elcrapula.es/" target="_blank" rel="noopener noreferrer">El Refugio del Crápula</a></li>
-          <li><a href="https://compraentradas.ibercaja.es/teatroprincipal/public/janto/main.php" target="_blank" rel="noopener noreferrer">Teatro Principal — Entradas Ibercaja</a>
-              (<a href="https://entradas.ibercaja.es/eventos/teatro-principal-de-zaragoza/" target="_blank" rel="noopener noreferrer">listado público</a>)</li>
-          <li><a href="https://www.zaragoza.es/sede/servicio/cultura/" target="_blank" rel="noopener noreferrer">Zaragoza Cultura — Ayuntamiento de Zaragoza</a></li>
-          <li><a href="https://www.zaragoza.es/sede/portal/centroscivicos/servicio/cultura/evento/list?idPortal=7" target="_blank" rel="noopener noreferrer">Centros Cívicos — Actividades (Ayuntamiento)</a></li>
-          <li><a href="https://conciertos.club/zaragoza" target="_blank" rel="noopener noreferrer">Conciertos.Club — Zaragoza</a></li>
-          <li><a href="https://www.zaragoza.es/sede/servicio/cultura/evento/programa/1972" target="_blank" rel="noopener noreferrer">Las Food Trucks — Fiestas del Pilar (Parque San Pablo)</a></li>
-          <li><a href="https://www.almozandiateatro.es/eljardindelasartes/programacion/" target="_blank" rel="noopener noreferrer">El Jardín de las Artes — programación</a></li>
-          <li><a href="https://www.zaragoza.es/sede/portal/cultura/fiestas-pilar/" target="_blank" rel="noopener noreferrer">Fiestas del Pilar — programación (Ayuntamiento)</a></li>
-          <li><a href="https://www.teatrodelasesquinas.com/es/programacion-de-teatro-y-conciertos.html" target="_blank" rel="noopener noreferrer">Teatro de las Esquinas — programación</a></li>
-          <li>Mapa: teselas <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></li>
-          <li><a href="https://belo.elebe.at/ZaC/" target="_blank" rel="noopener noreferrer">Agenda alternativa</a> — propuestas y publicación de eventos</li>
-        </ul>
+        <div class="site-footer-top">
+          <div class="site-footer-sources">
+            <h2>Fuentes</h2>
+            <p class="muted" style="margin: 0 0 10px 0;">
+              Enlaces informativos a las webs de origen. Si conoces otra fuente útil, dímelo.
+            </p>
+            <ul>
+              <li><a href="https://www.rockandbluescafe.com/conciertos/" target="_blank" rel="noopener noreferrer">Rock &amp; Blues Café</a>
+                  · <a href="https://www.sweetcaroline.app/programacion8.php" target="_blank" rel="noopener noreferrer">programación SweetCaroline</a></li>
+              <li><a href="https://aragonenvivo.com/eventos/" target="_blank" rel="noopener noreferrer">Aragón en Vivo — eventos</a></li>
+              <li><a href="https://lalatadebombillas.es/" target="_blank" rel="noopener noreferrer">La Lata de Bombillas</a> ·
+                  <a href="https://entradas.lalatadebombillas.es/web/?menu=36&amp;pagina=&amp;siteID=latadebombillas" target="_blank" rel="noopener noreferrer">venta de entradas La Lata</a></li>
+              <li><a href="https://creedencesound.com/sala-creedence-conciertos-y-sesiones" target="_blank" rel="noopener noreferrer">Sala Creedence (Creedence Sound)</a></li>
+              <li><a href="https://belushicomedia.com/" target="_blank" rel="noopener noreferrer">Belushi Club de Comedia</a></li>
+              <li><a href="https://elsotanomagico.com/reservas/" target="_blank" rel="noopener noreferrer">El Sótano Mágico — programación</a></li>
+              <li><a href="https://www.elcrapula.es/" target="_blank" rel="noopener noreferrer">El Refugio del Crápula</a></li>
+              <li><a href="https://compraentradas.ibercaja.es/teatroprincipal/public/janto/main.php" target="_blank" rel="noopener noreferrer">Teatro Principal — Entradas Ibercaja</a>
+                  (<a href="https://entradas.ibercaja.es/eventos/teatro-principal-de-zaragoza/" target="_blank" rel="noopener noreferrer">listado público</a>)</li>
+              <li><a href="https://www.zaragoza.es/sede/servicio/cultura/" target="_blank" rel="noopener noreferrer">Zaragoza Cultura — Ayuntamiento de Zaragoza</a></li>
+              <li><a href="https://www.zaragoza.es/sede/portal/centroscivicos/servicio/cultura/evento/list?idPortal=7" target="_blank" rel="noopener noreferrer">Centros Cívicos — Actividades (Ayuntamiento)</a></li>
+              <li><a href="https://conciertos.club/zaragoza" target="_blank" rel="noopener noreferrer">Conciertos.Club — Zaragoza</a></li>
+              <li><a href="https://www.zaragoza.es/sede/servicio/cultura/evento/programa/1972" target="_blank" rel="noopener noreferrer">Las Food Trucks — Fiestas del Pilar (Parque San Pablo)</a></li>
+              <li><a href="https://www.almozandiateatro.es/eljardindelasartes/programacion/" target="_blank" rel="noopener noreferrer">El Jardín de las Artes — programación</a></li>
+              <li><a href="https://www.zaragoza.es/sede/portal/cultura/fiestas-pilar/" target="_blank" rel="noopener noreferrer">Fiestas del Pilar — programación (Ayuntamiento)</a></li>
+              <li><a href="https://www.teatrodelasesquinas.com/es/programacion-de-teatro-y-conciertos.html" target="_blank" rel="noopener noreferrer">Teatro de las Esquinas — programación</a></li>
+              <li>Mapa: teselas <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></li>
+              <li><a href="https://belo.elebe.at/ZaC/" target="_blank" rel="noopener noreferrer">Agenda alternativa</a> — propuestas y publicación de eventos</li>
+            </ul>
+          </div>
+          <aside class="footer-qr" aria-label="Código QR de la agenda">
+            <img
+              src="{{ url_for('qr_eventos_png') }}"
+              alt="Código QR para abrir la agenda en el móvil"
+              width="96"
+              height="96"
+              loading="lazy"
+              decoding="async"
+            />
+            <span>Escanea para abrir en el móvil</span>
+          </aside>
+        </div>
         <p class="note">Los titulares de cada web son responsables de sus contenidos y condiciones de uso.</p>
         {% if code_updated_at %}
         <p class="note">Última actualización del código: {{ code_updated_at|fmt_long_es }}.</p>

@@ -141,8 +141,12 @@ def create_app() -> Flask:
 
     @app.get("/favicon.ico")
     def favicon_ico():
-        # Muchos navegadores piden /favicon.ico por defecto.
+        # Many browsers request /favicon.ico by default.
         return send_from_directory(app_root, "favicon.png", mimetype="image/png")
+
+    @app.get("/qr-eventosZaC.png")
+    def qr_eventos_png():
+        return send_from_directory(app_root, "qr-eventosZaC.png", mimetype="image/png")
 
     @app.get("/healthz")
     def healthz():
