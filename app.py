@@ -616,6 +616,27 @@ _VENUE_ALIASES = {
         "La Vía Láctea",
         "la-via-lactea",
     ),
+    # Sala Circular — CDM Gran Vía (c/ Domingo Miral 15)
+    "sala-circular": (
+        "Sala Circular",
+        "sala-circular",
+    ),
+    "sala-circular-cdm-gran-via": (
+        "Sala Circular",
+        "sala-circular",
+    ),
+    "sala-circular-cdm-gran-via-c-domingo-miral-15": (
+        "Sala Circular",
+        "sala-circular",
+    ),
+    "sala-circular-cdm-gran-via-c-domingo-miral-15-zaragoza": (
+        "Sala Circular",
+        "sala-circular",
+    ),
+    "cdm-gran-via": (
+        "Sala Circular",
+        "sala-circular",
+    ),
     # Filmoteca de Zaragoza (Plaza San Carlos 4)
     "filmoteca-de-zaragoza": (
         "Filmoteca de Zaragoza",
@@ -912,6 +933,8 @@ def _canonicalize_venue(event: dict):
     vs = re.sub(r"-{2,}", "-", vs).strip("-")
     event["venue_slug"] = vs
     target = _VENUE_ALIASES.get(vs)
+    if not target and vs.startswith("sala-circular"):
+        target = ("Sala Circular", "sala-circular")
     if not target:
         return
     event["venue"], event["venue_slug"] = target

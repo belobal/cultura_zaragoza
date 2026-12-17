@@ -138,6 +138,13 @@ _KNOWN_COORDS: Dict[str, Tuple[float, float]] = {
     "filmoteca-de-zaragoza": (41.6515492, -0.8758583),
     "filmoteca-zaragoza": (41.6515492, -0.8758583),
     "filmoteca": (41.6515492, -0.8758583),
+    # Sala Circular — CDM Gran Vía, C/ Domingo Miral 15, 50009 Zaragoza
+    "sala-circular": (41.6405662, -0.9028607),
+    "sala-circular-cdm-gran-via": (41.6405662, -0.9028607),
+    "sala-circular-cdm-gran-via-c-domingo-miral-15": (41.6405662, -0.9028607),
+    "sala-circular-cdm-gran-via-c-domingo-miral-15-zaragoza": (41.6405662, -0.9028607),
+    "cdm-gran-via": (41.6405662, -0.9028607),
+    "centro-deportivo-municipal-gran-via": (41.6405662, -0.9028607),
 }
 
 # If a cached slug is null/missing, try these related keys.
@@ -165,6 +172,11 @@ _COORD_FALLBACKS: Dict[str, str] = {
     "via-lactea": "la-via-lactea",
     "filmoteca-zaragoza": "filmoteca-de-zaragoza",
     "filmoteca": "filmoteca-de-zaragoza",
+    "sala-circular-cdm-gran-via": "sala-circular",
+    "sala-circular-cdm-gran-via-c-domingo-miral-15": "sala-circular",
+    "sala-circular-cdm-gran-via-c-domingo-miral-15-zaragoza": "sala-circular",
+    "cdm-gran-via": "sala-circular",
+    "centro-deportivo-municipal-gran-via": "sala-circular",
 }
 
 
@@ -345,6 +357,11 @@ def _geocode_nominatim(venue_name: str, query_city: str = "Zaragoza") -> Optiona
 
     if "espacio zity" in venue_norm.lower() or "zity" in venue_norm.lower():
         queries.insert(0, "Recinto Ferial de Valdespartera, Zaragoza")
+
+    # Sala Circular — CDM Gran Vía, C/ Domingo Miral 15
+    if "circular" in venue_norm.lower() or "cdm gran via" in venue_norm.lower():
+        queries.insert(0, "Calle de Domingo Miral 15, 50009 Zaragoza, España")
+        queries.insert(0, "Centro Deportivo Municipal Gran Vía, Zaragoza")
 
     # Bbox amplio para Zaragoza (para validar resultados)
     z_lat_min, z_lat_max = 41.25, 42.05
