@@ -66,7 +66,34 @@ CREATE TABLE IF NOT EXISTS settings (
     value TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS pending_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    agenda_id INTEGER NOT NULL,
+    client_id TEXT,
+    title TEXT NOT NULL,
+    date_from TEXT NOT NULL,
+    date_to TEXT NOT NULL,
+    time_text TEXT,
+    venue TEXT,
+    category TEXT,
+    detail_url TEXT,
+    price_text TEXT,
+    sender_name TEXT,
+    sender_note TEXT,
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'approved', 'rejected')),
+    published_event_id INTEGER,
+    created_at TEXT NOT NULL,
+    updated_at TEXT,
+    reviewed_at TEXT,
+    reviewed_by INTEGER,
+    FOREIGN KEY (agenda_id) REFERENCES agendas(id) ON DELETE CASCADE,
+    FOREIGN KEY (published_event_id) REFERENCES events(id) ON DELETE SET NULL,
+    FOREIGN KEY (reviewed_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_events_agenda_date ON events(agenda_id, date_from);
+CREATE INDEX IF NOT EXISTS idx_pending_agenda_status ON pending_events(agenda_id, status);
 """
 
 
@@ -100,7 +127,25 @@ def get_db() -> Iterator[sqlite3.Connection]:
 def init_db() -> None:
     with get_db() as conn:
         conn.executescript(_SCHEMA)
+        _migrate_pending_events(conn)
     _seed()
+
+
+def _migrate_pending_events(conn: sqlite3.Connection) -> None:
+    """Add columns/indexes introduced after the first pending_events schema."""
+    cols = {str(r[1]) for r in conn.execute("PRAGMA table_info(pending_events)").fetchall()}
+    if "client_id" not in cols:
+        conn.execute("ALTER TABLE pending_events ADD COLUMN client_id TEXT")
+    if "published_event_id" not in cols:
+        conn.execute("ALTER TABLE pending_events ADD COLUMN published_event_id INTEGER")
+    if "updated_at" not in cols:
+        conn.execute("ALTER TABLE pending_events ADD COLUMN updated_at TEXT")
+    conn.execute(
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_pending_agenda_client
+            ON pending_events(agenda_id, client_id) WHERE client_id IS NOT NULL
+        """
+    )
 
 
 def _now() -> str:
@@ -156,6 +201,51 @@ def _seed() -> None:
                 ("notify_email", notify),
             )
 
+        # Seed SMTP settings from env only when the key is still missing.
+        _seed_smtp_settings(conn)
+
+
+SMTP_SETTING_KEYS = (
+    "smtp_host",
+    "smtp_port",
+    "smtp_user",
+    "smtp_password",
+    "smtp_from",
+    "smtp_tls",
+    "smtp_ssl",
+)
+
+_SMTP_ENV_MAP = {
+    "smtp_host": "SMTP_HOST",
+    "smtp_port": "SMTP_PORT",
+    "smtp_user": "SMTP_USER",
+    "smtp_password": "SMTP_PASSWORD",
+    "smtp_from": "SMTP_FROM",
+    "smtp_tls": "SMTP_TLS",
+    "smtp_ssl": "SMTP_SSL",
+}
+
+
+def _seed_smtp_settings(conn: sqlite3.Connection) -> None:
+    defaults = {
+        "smtp_host": (os.environ.get("SMTP_HOST") or "").strip(),
+        "smtp_port": (os.environ.get("SMTP_PORT") or "587").strip() or "587",
+        "smtp_user": (os.environ.get("SMTP_USER") or "").strip(),
+        "smtp_password": os.environ.get("SMTP_PASSWORD") or "",
+        "smtp_from": (os.environ.get("SMTP_FROM") or "").strip(),
+        "smtp_tls": (os.environ.get("SMTP_TLS") or "1").strip() or "1",
+        "smtp_ssl": (os.environ.get("SMTP_SSL") or "0").strip() or "0",
+    }
+    for key, value in defaults.items():
+        exists = conn.execute(
+            "SELECT 1 FROM settings WHERE key = ?", (key,)
+        ).fetchone()
+        if exists is None:
+            conn.execute(
+                "INSERT INTO settings (key, value) VALUES (?, ?)",
+                (key, value),
+            )
+
 
 def get_setting(key: str, default: str = "") -> str:
     with get_db() as conn:
@@ -172,6 +262,49 @@ def set_setting(key: str, value: str) -> None:
             """,
             (key, value),
         )
+
+
+def get_smtp_settings() -> Dict[str, str]:
+    """SMTP config from DB, falling back to environment for missing keys."""
+    out: Dict[str, str] = {}
+    with get_db() as conn:
+        for key in SMTP_SETTING_KEYS:
+            row = conn.execute(
+                "SELECT value FROM settings WHERE key = ?", (key,)
+            ).fetchone()
+            if row is not None:
+                out[key] = str(row["value"] if row["value"] is not None else "")
+            else:
+                env_key = _SMTP_ENV_MAP.get(key, "")
+                if key == "smtp_port":
+                    out[key] = (os.environ.get(env_key) or "587").strip() or "587"
+                elif key == "smtp_tls":
+                    out[key] = (os.environ.get(env_key) or "1").strip() or "1"
+                elif key == "smtp_ssl":
+                    out[key] = (os.environ.get(env_key) or "0").strip() or "0"
+                elif key == "smtp_password":
+                    out[key] = os.environ.get(env_key) or ""
+                else:
+                    out[key] = (os.environ.get(env_key) or "").strip()
+    return out
+
+
+def update_smtp_settings(data: Dict[str, str], *, keep_password_if_blank: bool = True) -> None:
+    """Persist SMTP settings. Blank password keeps the previous value when requested."""
+    with get_db() as conn:
+        for key in SMTP_SETTING_KEYS:
+            if key not in data:
+                continue
+            value = data[key]
+            if key == "smtp_password" and keep_password_if_blank and value == "":
+                continue
+            conn.execute(
+                """
+                INSERT INTO settings (key, value) VALUES (?, ?)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                """,
+                (key, value),
+            )
 
 
 def get_agenda_by_slug(slug: str, active_only: bool = True) -> Optional[Dict[str, Any]]:
@@ -406,3 +539,236 @@ def update_event(event_id: int, data: Dict[str, Any]) -> None:
 def delete_event(event_id: int) -> None:
     with get_db() as conn:
         conn.execute("DELETE FROM events WHERE id = ?", (event_id,))
+
+
+def create_pending_events(
+    agenda_id: int,
+    events: List[Dict[str, Any]],
+    sender_name: str = "",
+    sender_note: str = "",
+) -> int:
+    """Insert many pending event rows; returns count inserted."""
+    n = 0
+    for data in events:
+        title = (data.get("title") or "").strip()
+        date_from = (data.get("date_from") or "").strip()
+        if not title or not date_from:
+            continue
+        upsert_pending_by_client_id(
+            agenda_id,
+            client_id=(data.get("client_id") or "").strip() or None,
+            data=data,
+            sender_name=sender_name,
+            sender_note=sender_note,
+        )
+        n += 1
+    return n
+
+
+def get_pending_by_client_id(
+    agenda_id: int, client_id: str
+) -> Optional[Dict[str, Any]]:
+    with get_db() as conn:
+        row = conn.execute(
+            """
+            SELECT * FROM pending_events
+            WHERE agenda_id = ? AND client_id = ?
+            """,
+            (agenda_id, client_id),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def upsert_pending_by_client_id(
+    agenda_id: int,
+    client_id: Optional[str],
+    data: Dict[str, Any],
+    sender_name: str = "",
+    sender_note: str = "",
+) -> Dict[str, Any]:
+    """
+    Create or update a contribution identified by client_id.
+
+    Returns dict with keys: id, client_id, created (bool), notify (bool),
+    previous_status (str|None).
+    notify is False when updating a still-pending proposal (no new email).
+    """
+    title = (data.get("title") or "").strip()
+    date_from = (data.get("date_from") or "").strip()
+    if not title or not date_from:
+        raise ValueError("title and date_from required")
+
+    date_to = (data.get("date_to") or date_from).strip() or date_from
+    time_text = (data.get("time_text") or "").strip() or None
+    venue = (data.get("venue") or "").strip() or None
+    category = (data.get("category") or "").strip() or None
+    detail_url = (data.get("detail_url") or "").strip() or None
+    price_text = (data.get("price_text") or "").strip() or None
+    sender_name_v = (sender_name or "").strip() or None
+    sender_note_v = (sender_note or "").strip() or None
+    now = _now()
+    cid = (client_id or "").strip() or None
+
+    with get_db() as conn:
+        existing = None
+        if cid:
+            existing = conn.execute(
+                """
+                SELECT * FROM pending_events
+                WHERE agenda_id = ? AND client_id = ?
+                """,
+                (agenda_id, cid),
+            ).fetchone()
+
+        if existing:
+            prev_status = str(existing["status"])
+            # Still awaiting review: silent update. After review: reopen + notify.
+            notify = prev_status != "pending"
+            conn.execute(
+                """
+                UPDATE pending_events SET
+                    title = ?, date_from = ?, date_to = ?, time_text = ?, venue = ?,
+                    category = ?, detail_url = ?, price_text = ?,
+                    sender_name = ?, sender_note = ?,
+                    status = 'pending',
+                    updated_at = ?,
+                    reviewed_at = CASE WHEN ? THEN NULL ELSE reviewed_at END,
+                    reviewed_by = CASE WHEN ? THEN NULL ELSE reviewed_by END
+                WHERE id = ?
+                """,
+                (
+                    title,
+                    date_from,
+                    date_to,
+                    time_text,
+                    venue,
+                    category,
+                    detail_url,
+                    price_text,
+                    sender_name_v,
+                    sender_note_v,
+                    now,
+                    1 if notify else 0,
+                    1 if notify else 0,
+                    int(existing["id"]),
+                ),
+            )
+            return {
+                "id": int(existing["id"]),
+                "client_id": cid,
+                "created": False,
+                "notify": notify,
+                "previous_status": prev_status,
+            }
+
+        cur = conn.execute(
+            """
+            INSERT INTO pending_events (
+                agenda_id, client_id, title, date_from, date_to, time_text, venue,
+                category, detail_url, price_text, sender_name, sender_note,
+                status, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+            """,
+            (
+                agenda_id,
+                cid,
+                title,
+                date_from,
+                date_to,
+                time_text,
+                venue,
+                category,
+                detail_url,
+                price_text,
+                sender_name_v,
+                sender_note_v,
+                now,
+                now,
+            ),
+        )
+        return {
+            "id": int(cur.lastrowid),
+            "client_id": cid,
+            "created": True,
+            "notify": True,
+            "previous_status": None,
+        }
+
+
+def set_pending_published_event(pending_id: int, event_id: int) -> None:
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE pending_events SET published_event_id = ? WHERE id = ?",
+            (event_id, pending_id),
+        )
+
+
+def list_pending_events(
+    agenda_id: Optional[int] = None,
+    status: str = "pending",
+) -> List[Dict[str, Any]]:
+    with get_db() as conn:
+        if agenda_id is None:
+            rows = conn.execute(
+                """
+                SELECT p.*, a.slug AS agenda_slug, a.name AS agenda_name
+                FROM pending_events p
+                JOIN agendas a ON a.id = p.agenda_id
+                WHERE p.status = ?
+                ORDER BY p.created_at DESC, p.id DESC
+                """,
+                (status,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT p.*, a.slug AS agenda_slug, a.name AS agenda_name
+                FROM pending_events p
+                JOIN agendas a ON a.id = p.agenda_id
+                WHERE p.agenda_id = ? AND p.status = ?
+                ORDER BY p.created_at DESC, p.id DESC
+                """,
+                (agenda_id, status),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def count_pending_events() -> int:
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) AS n FROM pending_events WHERE status = 'pending'"
+        ).fetchone()
+        return int(row["n"]) if row else 0
+
+
+def get_pending_event(pending_id: int) -> Optional[Dict[str, Any]]:
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT * FROM pending_events WHERE id = ?", (pending_id,)
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def set_pending_status(
+    pending_id: int,
+    status: str,
+    reviewed_by: Optional[int],
+) -> Optional[Dict[str, Any]]:
+    if status not in ("approved", "rejected", "pending"):
+        raise ValueError("invalid status")
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT * FROM pending_events WHERE id = ?", (pending_id,)
+        ).fetchone()
+        if not row:
+            return None
+        conn.execute(
+            """
+            UPDATE pending_events
+            SET status = ?, reviewed_at = ?, reviewed_by = ?
+            WHERE id = ?
+            """,
+            (status, _now(), reviewed_by, pending_id),
+        )
+        return dict(row)
+
