@@ -14,11 +14,7 @@ __all__ = ["create_app"]
 
 
 if __name__ == "__main__":
-    host = os.environ.get("HOST", "0.0.0.0")
-    port = int(os.environ.get("PORT", "5000"))
-    debug = os.environ.get("DEBUG", "0") == "1"
-
-    # Load .env if present (optional; production usually exports vars).
+    # Load .env first so HOST/PORT/DEBUG apply when running `python app.py`.
     env_path = os.path.join(os.path.dirname(__file__), ".env")
     if os.path.isfile(env_path):
         try:
@@ -34,6 +30,11 @@ if __name__ == "__main__":
                         os.environ[key] = val
         except OSError:
             pass
+
+    host = os.environ.get("HOST", "0.0.0.0")
+    port = int(os.environ.get("PORT", "5000"))
+    # Local `python app.py` defaults to reloader on; set DEBUG=0 to disable.
+    debug = os.environ.get("DEBUG", "1").strip().lower() not in ("0", "false", "no")
 
     application = create_app()
     application.run(host=host, port=port, debug=debug)
