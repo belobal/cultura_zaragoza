@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ agenda.name }} — Agenda</title>
+    <link rel="alternate" type="application/rss+xml" title="RSS {{ agenda.name }}" href="{{ url_for('curated.rss', slug=agenda_slug) }}" />
+    <style>
+      :root { --brand: #8b1e2f; }
+      body { font-family: system-ui, sans-serif; margin: 0; color: #111; background: #fff; }
+      .wrap { max-width: 720px; margin: 0 auto; padding: 1.25rem 1rem 2.5rem; }
+      h1 { font-size: 1.4rem; margin: 0 0 0.35rem; }
+      .muted { color: #666; font-size: 0.9rem; }
+      .actions { display: flex; gap: 0.75rem; flex-wrap: wrap; margin: 0.75rem 0 1.25rem; }
+      .actions a { color: var(--brand); }
+      .day { margin: 1.25rem 0; }
+      .day h2 { font-size: 0.95rem; margin: 0 0 0.5rem; padding: 0.4rem 0.6rem; background: #f5f5f5; border-left: 4px solid var(--brand); }
+      .event { padding: 0.65rem 0; border-bottom: 1px solid #eee; }
+      .event h3 { margin: 0 0 0.25rem; font-size: 1rem; }
+      .event a { color: #1d4ed8; text-decoration: none; }
+      .meta { margin: 0; color: #666; font-size: 0.85rem; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>{{ agenda.name }}</h1>
+      <p class="muted">Agenda de eventos · lectura pública</p>
+      <div class="actions">
+        <a href="{{ url_for('curated.rss', slug=agenda_slug) }}">RSS</a>
+        {% if can_edit %}
+        <a href="{{ url_for('curated.edit_list', slug=agenda_slug) }}">Editar eventos</a>
+        {% elif not current_user %}
+        <a href="{{ url_for('auth.login', next=url_for('curated.edit_list', slug=agenda_slug)) }}">Acceso editores</a>
+        {% endif %}
+      </div>
+
+      {% if events_by_day %}
+        {% for day, day_events in events_by_day %}
+        <section class="day">
+          <h2>{{ day|fmt_long_es }}</h2>
+          {% for e in day_events %}
+          <article class="event">
+            <h3>
+              {% if e.detail_url %}<a href="{{ e.detail_url }}" target="_blank" rel="noopener noreferrer">{{ e.title }}</a>
+              {% else %}{{ e.title }}{% endif %}
+            </h3>
+            <p class="meta">
+              {% if e.venue %}{{ e.venue }}{% endif %}
+              {% if e.time_text %} · {{ e.time_text }}{% endif %}
+              {% if e.price_text %} · {{ e.price_text }}{% endif %}
+              {% if e.category %} · {{ e.category }}{% endif %}
+            </p>
+          </article>
+          {% endfor %}
+        </section>
+        {% endfor %}
+      {% else %}
+        <p class="muted">No hay eventos próximos publicados.</p>
+      {% endif %}
+    </div>
+  </body>
+</html>

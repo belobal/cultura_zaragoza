@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Agenda cultural - Zaragoza</title>
-    <link rel="icon" type="image/png" href="{{ url_for('favicon_png') }}" sizes="any" />
+    <link rel="icon" type="image/png" href="{{ url_for('root.favicon_png') }}" sizes="any" />
     <link
       rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -235,7 +235,7 @@
           Consulta eventos por fecha, sala o categoría. Proyecto pensado para amistades; se admiten sugerencias.
         </p>
         <nav class="page-header-nav" aria-label="Enlaces">
-          <a href="/m">Versión móvil</a>
+          <a href="{{ url_for('city.mobile', slug=agenda_slug) }}">Versión móvil</a>
           <span class="sep" aria-hidden="true">·</span>
           <a href="https://belo.elebe.at/ZaC/" target="_blank" rel="noopener noreferrer">Agenda alternativa</a>
         </nav>
@@ -425,7 +425,7 @@
           </div>
           <aside class="footer-qr" aria-label="Código QR de la agenda">
             <img
-              src="{{ url_for('qr_eventos_png') }}"
+              src="{{ url_for('root.qr_eventos_png') }}"
               alt="Código QR para abrir la agenda en el móvil"
               width="96"
               height="96"
@@ -646,7 +646,7 @@
           }
           const events = selectedEventsForExport();
           try {
-            const r = await fetch("/export/html", {
+            const r = await fetch("{{ url_for('city.export_html', slug=agenda_slug) }}", {
               method: "POST",
               headers: { "Content-Type": "application/json", Accept: "text/html" },
               body: JSON.stringify({ meta, events }),

@@ -1,6 +1,6 @@
 /* Minimal service worker: offline shell for the mobile agenda. */
-const CACHE = "cultura-zgz-v3";
-const PRECACHE = ["/m", "/favicon.png", "/manifest.webmanifest"];
+const CACHE = "cultura-zgz-v4";
+const PRECACHE = ["/zaragoza/m", "/favicon.png", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -27,6 +27,7 @@ self.addEventListener("fetch", (event) => {
     url.pathname === "/json" ||
     url.pathname === "/json/" ||
     url.pathname.startsWith("/json/") ||
+    url.pathname.includes("/json/") ||
     url.pathname === "/healthz"
   ) {
     event.respondWith(fetch(req));
@@ -34,7 +35,10 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Network-first for agenda HTML/API so filters stay fresh.
-  if (url.pathname === "/m" || url.pathname.startsWith("/api/")) {
+  if (
+    url.pathname.endsWith("/m") ||
+    url.pathname.includes("/api/")
+  ) {
     event.respondWith(
       fetch(req)
         .then((res) => {
@@ -51,14 +55,16 @@ self.addEventListener("fetch", (event) => {
 
   event.respondWith(
     caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((res) => {
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then((cache) => cache.put(req, copy));
-        }
-        return res;
-      });
+      const net = fetch(req)
+        .then((res) => {
+          if (res.ok && url.protocol.startsWith("http")) {
+            const copy = res.clone();
+            caches.open(CACHE).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => cached);
+      return cached || net;
     })
   );
 });

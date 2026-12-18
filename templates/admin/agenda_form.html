@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% if agenda %}Editar agenda{% else %}Nueva agenda{% endif %}</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 1.5rem; max-width: 640px; }
+      label { display: block; margin-top: 0.75rem; font-size: 0.9rem; }
+      input, select { width: 100%; padding: 0.45rem; box-sizing: border-box; }
+      button { margin-top: 1rem; padding: 0.5rem 1rem; cursor: pointer; }
+      table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+      th, td { border: 1px solid #ddd; padding: 0.4rem; font-size: 0.85rem; }
+      .error { color: #8b1e2f; } .ok { color: #166534; }
+    </style>
+  </head>
+  <body>
+    <p><a href="{{ url_for('admin_panel.index') }}">← Admin</a></p>
+    <h1>{% if agenda %}Editar «{{ agenda.slug }}»{% else %}Nueva agenda{% endif %}</h1>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}<p class="{{ cat }}">{{ msg }}</p>{% endfor %}
+    {% endwith %}
+
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      {% if not agenda %}
+      <label>Slug</label>
+      <input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="personal1" />
+      <label>Tipo</label>
+      <select name="kind">
+        <option value="curated">curated (privada / eventos en BBDD)</option>
+        <option value="scraper">scraper (ciudad)</option>
+      </select>
+      {% else %}
+      <input type="hidden" name="action" value="save" />
+      {% endif %}
+      <label>Nombre</label>
+      <input name="name" required value="{{ agenda.name if agenda else '' }}" />
+      <label>Paquete scraper (solo kind=scraper)</label>
+      <input name="scraper_package" value="{{ agenda.scraper_package if agenda and agenda.scraper_package else '' }}" placeholder="scraper.zaragoza" />
+      <label>Email notificación</label>
+      <input name="notify_email" type="email" value="{{ agenda.notify_email if agenda and agenda.notify_email else '' }}" />
+      {% if agenda %}
+      <label><input type="checkbox" name="active" value="1" {% if agenda.active %}checked{% endif %} /> Activa</label>
+      {% endif %}
+      <button type="submit">Guardar</button>
+    </form>
+
+    {% if agenda %}
+    <h2>Miembros (editores)</h2>
+    <table>
+      <thead><tr><th>Email</th><th>Rol</th><th></th></tr></thead>
+      <tbody>
+        {% for m in members %}
+        <tr>
+          <td>{{ m.email }}</td>
+          <td>{{ m.role }}</td>
+          <td>
+            <form method="post" style="display:inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <input type="hidden" name="action" value="remove_member" />
+              <input type="hidden" name="user_id" value="{{ m.user_id }}" />
+              <button type="submit">Quitar</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="3">Sin miembros aún.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <form method="post" style="margin-top:1rem">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <input type="hidden" name="action" value="add_member" />
+      <label>Añadir usuario (email existente)</label>
+      <input name="member_email" list="user-emails" required />
+      <datalist id="user-emails">
+        {% for u in users %}<option value="{{ u.email }}"></option>{% endfor %}
+      </datalist>
+      <label>Rol</label>
+      <select name="member_role">
+        <option value="editor">editor</option>
+        <option value="admin_agenda">admin_agenda</option>
+      </select>
+      <button type="submit">Añadir</button>
+    </form>
+    {% endif %}
+  </body>
+</html>

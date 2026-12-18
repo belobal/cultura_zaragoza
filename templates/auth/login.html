@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Iniciar sesión — Eventos</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 420px; }
+      label { display: block; margin: 0.75rem 0 0.25rem; font-size: 0.9rem; }
+      input { width: 100%; padding: 0.5rem; box-sizing: border-box; }
+      button { margin-top: 1rem; padding: 0.55rem 1rem; cursor: pointer; }
+      .error { color: #8b1e2f; }
+      .muted { color: #666; font-size: 0.85rem; }
+    </style>
+  </head>
+  <body>
+    <h1>Iniciar sesión</h1>
+    <p class="muted">Editores y administradores de agendas.</p>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+        <p class="{{ 'error' if cat == 'error' else '' }}">{{ msg }}</p>
+      {% endfor %}
+    {% endwith %}
+    <form method="post" action="{{ url_for('auth.login') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <input type="hidden" name="next" value="{{ next }}" />
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" required autocomplete="username" />
+      <label for="password">Contraseña</label>
+      <input id="password" name="password" type="password" required autocomplete="current-password" />
+      <button type="submit">Entrar</button>
+    </form>
+  </body>
+</html>

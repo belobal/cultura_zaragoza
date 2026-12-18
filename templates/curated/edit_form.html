@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% if event %}Editar evento{% else %}Nuevo evento{% endif %}</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 1.25rem; max-width: 520px; }
+      label { display: block; margin-top: 0.7rem; font-size: 0.9rem; }
+      input, select { width: 100%; padding: 0.45rem; box-sizing: border-box; }
+      button { margin-top: 1rem; padding: 0.5rem 1rem; }
+      .error { color: #8b1e2f; }
+    </style>
+  </head>
+  <body>
+    <p><a href="{{ url_for('curated.edit_list', slug=agenda_slug) }}">← Lista</a></p>
+    <h1>{% if event %}Editar evento{% else %}Nuevo evento{% endif %}</h1>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}<p class="{{ cat }}">{{ msg }}</p>{% endfor %}
+    {% endwith %}
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <label>Título</label>
+      <input name="title" required value="{{ event.title if event else '' }}" />
+      <label>Fecha inicio</label>
+      <input name="date_from" type="date" required value="{{ event.date_from if event else '' }}" />
+      <label>Fecha fin</label>
+      <input name="date_to" type="date" value="{{ event.date_to if event else '' }}" />
+      <label>Hora</label>
+      <input name="time_text" placeholder="20:00" value="{{ event.time_text if event else '' }}" />
+      <label>Lugar</label>
+      <input name="venue" list="venues" required value="{{ event.venue if event else '' }}" />
+      <datalist id="venues">{% for v in venues %}<option value="{{ v }}"></option>{% endfor %}</datalist>
+      <label>Categoría</label>
+      <input name="category" list="cats" required value="{{ event.category if event else '' }}" />
+      <datalist id="cats">{% for c in categories %}<option value="{{ c }}"></option>{% endfor %}</datalist>
+      <label>URL detalle</label>
+      <input name="detail_url" type="url" value="{{ event.detail_url if event else '' }}" />
+      <label>Precio</label>
+      <input name="price_text" value="{{ event.price_text if event else '' }}" />
+      <button type="submit">Guardar</button>
+    </form>
+  </body>
+</html>

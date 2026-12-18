@@ -10,21 +10,31 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
+export SECRET_KEY="$(openssl rand -hex 32)"
+export ADMIN_EMAIL="you@example.com"
+export ADMIN_PASSWORD="choose-a-strong-password"
 export PORT=5000
+# optional: DATABASE_PATH=/var/lib/eventos/agendas.db
+
 gunicorn --bind 127.0.0.1:$PORT --workers 2 --threads 4 --timeout 180 "app:create_app()"
 ```
 
 Health check: `GET /healthz`  
-Mobile / PWA: `https://YOUR-HOST/m`
+City mobile / PWA: `https://YOUR-HOST/zaragoza/m`  
+Root `https://YOUR-HOST/` redirects to `/zaragoza/`.
 
 Proxy TLS to gunicorn (example nginx `proxy_pass http://127.0.0.1:5000`).
 
-Optional env vars (only if you want to tune):
+Optional env vars:
 
 - `AGGREGATOR_MAX_WORKERS` (default 12)
 - `AGGREGATOR_FETCH_TIMEOUT_SECONDS` (default 120)
 - `EVENT_CACHE_TTL_SECONDS` (default 3600)
 - `CENTROS_CIVICOS_HORIZON_DAYS` (default 90)
+- `DATABASE_PATH` — SQLite file for agendas/users/events
+- `SECRET_KEY` — Flask sessions (required in production)
+- `ADMIN_EMAIL` / `ADMIN_PASSWORD` — seed superadmin on first boot
+- `NOTIFY_EMAIL` — default notify address in settings
 
 ## 2. Generate the APK with PWABuilder
 
@@ -35,7 +45,7 @@ Optional env vars (only if you want to tune):
    - Package ID: `com.cultura.zaragoza`
    - App name: `Cultura Zaragoza`
    - Host: your domain
-   - Start URL: `/m`
+   - Start URL: `/zaragoza/m`
 5. Download the zip (contains `.apk`, `.aab`, and `assetlinks.json`).
 
 ### Install APK on the phone

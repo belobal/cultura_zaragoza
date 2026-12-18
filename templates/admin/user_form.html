@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nuevo usuario</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 1.5rem; max-width: 420px; }
+      label { display: block; margin-top: 0.75rem; }
+      input[type="email"],
+      input[type="password"],
+      input[type="text"] { width: 100%; padding: 0.45rem; box-sizing: border-box; }
+      label.check-row {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-top: 1rem;
+      }
+      label.check-row input[type="checkbox"] {
+        width: auto;
+        margin: 0;
+        flex-shrink: 0;
+      }
+      button { margin-top: 1rem; padding: 0.5rem 1rem; }
+      .error { color: #8b1e2f; }
+    </style>
+  </head>
+  <body>
+    <p><a href="{{ url_for('admin_panel.index') }}">← Admin</a></p>
+    <h1>Nuevo usuario</h1>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}<p class="{{ cat }}">{{ msg }}</p>{% endfor %}
+    {% endwith %}
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <label>Email</label>
+      <input name="email" type="email" required />
+      <label>Contraseña</label>
+      <input name="password" type="password" required minlength="8" />
+      <label class="check-row">
+        <input type="checkbox" name="is_superadmin" value="1" />
+        <span>Superadmin</span>
+      </label>
+      <button type="submit">Crear</button>
+    </form>
+  </body>
+</html>

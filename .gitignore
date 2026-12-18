@@ -16,9 +16,13 @@ venv/
 .env.*
 !.env.example
 
-# Runtime data generated on the server (scrapers, geocoding)
+# Runtime data generated on the server (scrapers, geocoding, SQLite)
 cache/*
 !cache/.gitkeep
+data/*.db
+data/*.db-*
+!data/.gitkeep
+!data/*.example.json
 
 # Logs and temp
 *.log
@@ -37,3 +41,6 @@ tmp/
 android-apk/
 *.apk
 *.aab
+
+zac_feed
+eventos.db

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Admin — Agendas</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 1.5rem; max-width: 960px; }
+      table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+      th, td { border: 1px solid #ddd; padding: 0.45rem 0.6rem; text-align: left; font-size: 0.9rem; }
+      .bar { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
+      .ok { color: #166534; } .error { color: #8b1e2f; }
+      a { color: #1d4ed8; }
+    </style>
+  </head>
+  <body>
+    <div class="bar">
+      <h1 style="margin:0;flex:1">Admin</h1>
+      <a href="{{ url_for('admin_panel.agenda_new') }}">Nueva agenda</a>
+      <a href="{{ url_for('admin_panel.user_new') }}">Nuevo usuario</a>
+      <form method="post" action="{{ url_for('auth.logout') }}" style="margin:0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+        <button type="submit">Salir</button>
+      </form>
+    </div>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}<p class="{{ cat }}">{{ msg }}</p>{% endfor %}
+    {% endwith %}
+
+    <h2>Agendas</h2>
+    <table>
+      <thead><tr><th>Slug</th><th>Nombre</th><th>Tipo</th><th>Activa</th><th></th></tr></thead>
+      <tbody>
+        {% for a in agendas %}
+        <tr>
+          <td><code>{{ a.slug }}</code></td>
+          <td>{{ a.name }}</td>
+          <td>{{ a.kind }}</td>
+          <td>{{ 'sí' if a.active else 'no' }}</td>
+          <td>
+            <a href="/{{ a.slug }}/">Ver</a>
+            · <a href="{{ url_for('admin_panel.agenda_edit', agenda_id=a.id) }}">Editar</a>
+            {% if a.kind == 'curated' %}
+            · <a href="{{ url_for('curated.edit_list', slug=a.slug) }}">Eventos</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <h2>Usuarios</h2>
+    <table>
+      <thead><tr><th>Email</th><th>Superadmin</th><th>Creado</th></tr></thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td>{{ u.email }}</td>
+          <td>{{ 'sí' if u.is_superadmin else 'no' }}</td>
+          <td>{{ u.created_at }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </body>
+</html>

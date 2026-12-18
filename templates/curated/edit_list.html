@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Editar — {{ agenda.name }}</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 1.25rem; max-width: 900px; }
+      table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+      th, td { border: 1px solid #ddd; padding: 0.4rem; text-align: left; vertical-align: top; }
+      .bar { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
+      .ok { color: #166534; } .error { color: #8b1e2f; }
+    </style>
+  </head>
+  <body>
+    <div class="bar">
+      <h1 style="margin:0;flex:1">{{ agenda.name }}</h1>
+      <a href="/{{ agenda_slug }}/">Ver pública</a>
+      <a href="{{ url_for('curated.edit_new', slug=agenda_slug) }}">Nuevo evento</a>
+      <form method="post" action="{{ url_for('auth.logout') }}" style="margin:0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+        <button type="submit">Salir</button>
+      </form>
+    </div>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}<p class="{{ cat }}">{{ msg }}</p>{% endfor %}
+    {% endwith %}
+    <table>
+      <thead>
+        <tr><th>Fecha</th><th>Título</th><th>Lugar</th><th>Categoría</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for e in events %}
+        <tr>
+          <td>{{ e.date_from }}{% if e.date_to and e.date_to != e.date_from %} → {{ e.date_to }}{% endif %}<br /><span style="color:#666">{{ e.time_text or '' }}</span></td>
+          <td>{{ e.title }}</td>
+          <td>{{ e.venue }}</td>
+          <td>{{ e.category }}</td>
+          <td>
+            <a href="{{ url_for('curated.edit_one', slug=agenda_slug, event_id=e.id) }}">Editar</a>
+            <form method="post" action="{{ url_for('curated.edit_delete', slug=agenda_slug, event_id=e.id) }}" style="display:inline" onsubmit="return confirm('¿Borrar este evento?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <button type="submit">Borrar</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5">Sin eventos. Crea el primero.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </body>
+</html>
