@@ -14,6 +14,91 @@ from werkzeug.security import generate_password_hash
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DB_PATH = ROOT / "data" / "agendas.db"
 
+# Bootstrap schema so the app works after `git pull` even before
+# `pip install` / `flask db upgrade` (Flask-Migrate remains optional).
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS agendas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('scraper', 'curated')),
+    scraper_package TEXT,
+    notify_email TEXT,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    is_superadmin INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS agenda_members (
+    agenda_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('editor', 'admin_agenda')),
+    PRIMARY KEY (agenda_id, user_id),
+    FOREIGN KEY (agenda_id) REFERENCES agendas(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    agenda_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    date_from TEXT NOT NULL,
+    date_to TEXT NOT NULL,
+    time_text TEXT,
+    venue TEXT,
+    category TEXT,
+    detail_url TEXT,
+    price_text TEXT,
+    created_by INTEGER,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (agenda_id) REFERENCES agendas(id) ON DELETE CASCADE,
+    FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS pending_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    agenda_id INTEGER NOT NULL,
+    client_id TEXT,
+    title TEXT NOT NULL,
+    date_from TEXT NOT NULL,
+    date_to TEXT NOT NULL,
+    time_text TEXT,
+    venue TEXT,
+    category TEXT,
+    detail_url TEXT,
+    price_text TEXT,
+    sender_name TEXT,
+    sender_note TEXT,
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'approved', 'rejected')),
+    published_event_id INTEGER,
+    created_at TEXT NOT NULL,
+    updated_at TEXT,
+    reviewed_at TEXT,
+    reviewed_by INTEGER,
+    FOREIGN KEY (agenda_id) REFERENCES agendas(id) ON DELETE CASCADE,
+    FOREIGN KEY (published_event_id) REFERENCES events(id) ON DELETE SET NULL,
+    FOREIGN KEY (reviewed_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_events_agenda_date ON events(agenda_id, date_from);
+CREATE INDEX IF NOT EXISTS idx_pending_agenda_status ON pending_events(agenda_id, status);
+"""
+
+
 def db_path() -> Path:
     raw = (os.environ.get("DATABASE_PATH") or "").strip()
     return Path(raw) if raw else DEFAULT_DB_PATH
@@ -43,11 +128,15 @@ def get_db() -> Iterator[sqlite3.Connection]:
 
 def init_db() -> None:
     """
-    Ensure DB parent dir exists and seed defaults.
+    Create/upgrade SQLite schema (idempotent) and seed defaults.
 
-    Schema changes are owned by Flask-Migrate (`flask db upgrade`).
+    Safe after a bare `git pull` without pip/migrate. When Flask-Migrate is
+    installed, `flask db upgrade` remains the preferred path for new changes.
     """
     db_path().parent.mkdir(parents=True, exist_ok=True)
+    with get_db() as conn:
+        conn.executescript(_SCHEMA)
+        _migrate_pending_events(conn)
     seed_db()
 
 
@@ -61,6 +150,27 @@ def _tables_ready(conn: sqlite3.Connection) -> bool:
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='agendas'"
     ).fetchone()
     return row is not None
+
+
+def _migrate_pending_events(conn: sqlite3.Connection) -> None:
+    """Add columns/indexes introduced after the first pending_events schema."""
+    cols = {
+        str(r[1]) for r in conn.execute("PRAGMA table_info(pending_events)").fetchall()
+    }
+    if not cols:
+        return
+    if "client_id" not in cols:
+        conn.execute("ALTER TABLE pending_events ADD COLUMN client_id TEXT")
+    if "published_event_id" not in cols:
+        conn.execute("ALTER TABLE pending_events ADD COLUMN published_event_id INTEGER")
+    if "updated_at" not in cols:
+        conn.execute("ALTER TABLE pending_events ADD COLUMN updated_at TEXT")
+    conn.execute(
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_pending_agenda_client
+            ON pending_events(agenda_id, client_id) WHERE client_id IS NOT NULL
+        """
+    )
 
 
 def contribute_feature_enabled() -> bool:
@@ -103,7 +213,6 @@ def _now() -> str:
 def _seed() -> None:
     with get_db() as conn:
         if not _tables_ready(conn):
-            # Schema not applied yet — run `flask db upgrade` first.
             return
         row = conn.execute(
             "SELECT id FROM agendas WHERE slug = ?", ("zaragoza",)

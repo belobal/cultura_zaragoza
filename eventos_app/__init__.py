@@ -9,11 +9,11 @@ from pathlib import Path
 from flask import Flask, g
 
 from eventos_app import db as dbmod
+from eventos_app import extensions as ext
 from eventos_app.auth import load_current_user
 from eventos_app.blueprints import admin_panel, auth_routes, city, curated, root
 from eventos_app.city_core import _code_updated_at, _fmt_long_es, _fmt_mmm_dd_yyyy
 from eventos_app.csrf import ensure_csrf_token
-from eventos_app.extensions import db, migrate
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -39,7 +39,6 @@ def _load_dotenv(path: Path) -> None:
 def _sqlite_uri() -> str:
     path = dbmod.db_path().resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
-    # Absolute path for SQLite URI (4 slashes after sqlite: when absolute).
     return "sqlite:///" + str(path)
 
 
@@ -59,14 +58,17 @@ def create_app() -> Flask:
     app.url_map.strict_slashes = False
     app.secret_key = os.environ.get("SECRET_KEY") or "dev-change-me-eventos-elebe"
     app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=14)
-    app.config["SQLALCHEMY_DATABASE_URI"] = _sqlite_uri()
-    app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
-    db.init_app(app)
-    migrate.init_app(app, db)
+    # Optional: only if packages are installed (cron pull without pip still boots).
+    if ext.MIGRATE_AVAILABLE:
+        app.config["SQLALCHEMY_DATABASE_URI"] = _sqlite_uri()
+        app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+        ext.db.init_app(app)
+        ext.migrate.init_app(app, ext.db)
+        import eventos_app.models  # noqa: F401
 
-    # Import models so Alembic / metadata see them.
-    import eventos_app.models  # noqa: F401
+    # Always ensure SQLite schema + seed (works without Flask-Migrate).
+    dbmod.init_db()
 
     code_updated_at = _code_updated_at(ROOT)
 
@@ -105,12 +107,7 @@ def create_app() -> Flask:
     app.register_blueprint(curated.bp)
     app.register_blueprint(city.bp)
 
-    # Seed defaults after migrations have been applied (see flask db upgrade).
-    # Safe to call on every boot: seed is idempotent.
-    with app.app_context():
-        dbmod.seed_db()
-
-    # Warm Zaragoza scrapers in background (same behaviour as before).
+    # Warm Zaragoza scrapers in background (disk-only on boot).
     city.start_warm_cache()
 
     return app

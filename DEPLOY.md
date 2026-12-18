@@ -17,31 +17,24 @@ export PORT=5000
 # optional: DATABASE_PATH=/var/lib/eventos/agendas.db
 export FLASK_APP=wsgi:create_app
 
-# Apply DB schema migrations (Flask-Migrate / Alembic)
-flask db upgrade
-
 gunicorn --bind 127.0.0.1:$PORT --workers 2 --threads 4 --timeout 180 "app:create_app()"
 ```
+
+The app **boots after a bare `git pull`**: SQLite schema is created/updated in
+`init_db()` even if `flask-sqlalchemy` / `flask-migrate` are not installed.
+Optional Migrate packages (uncomment in `requirements.txt`) enable
+`flask db migrate` / `flask db upgrade`.
 
 ### Update / redeploy
 
 ```bash
 git pull
 source .venv/bin/activate
-pip install -r requirements.txt
-export FLASK_APP=wsgi:create_app
-# load .env if needed so DATABASE_PATH matches production
-flask db upgrade
+pip install -r requirements.txt   # recommended when requirements change
 # then restart gunicorn / systemd unit linked from Apache
 sudo systemctl restart eventos   # your unit name
 ```
 
-Schema changes live under `migrations/versions/`. After changing models in `eventos_app/models.py`:
-
-```bash
-flask db migrate -m "describe change"
-flask db upgrade
-```
 
 Health check: `GET /healthz`  
 City mobile / PWA: `https://YOUR-HOST/zaragoza/m`  
