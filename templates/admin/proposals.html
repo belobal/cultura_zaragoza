@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Propuestas pendientes</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 1.5rem; max-width: 960px; }
+      table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: 0.88rem; }
+      th, td { border: 1px solid #ddd; padding: 0.45rem 0.55rem; text-align: left; vertical-align: top; }
+      .bar { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
+      .ok { color: #166534; } .error { color: #8b1e2f; }
+      button { cursor: pointer; padding: 0.3rem 0.55rem; margin: 0 0.15rem 0.15rem 0; }
+      .meta { color: #666; font-size: 0.8rem; }
+    </style>
+  </head>
+  <body>
+    <div class="bar">
+      <h1 style="margin:0;flex:1">Propuestas pendientes</h1>
+      <a href="{{ url_for('admin_panel.index') }}">← Admin</a>
+    </div>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}<p class="{{ cat }}">{{ msg }}</p>{% endfor %}
+    {% endwith %}
+
+    {% if pending %}
+    <table>
+      <thead>
+        <tr>
+          <th>Agenda</th>
+          <th>Evento</th>
+          <th>Quién</th>
+          <th>Enviado</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in pending %}
+        <tr>
+          <td><code>{{ p.agenda_slug }}</code></td>
+          <td>
+            <strong>{{ p.title }}</strong><br />
+            <span class="meta">
+              {{ p.date_from }}{% if p.date_to and p.date_to != p.date_from %} → {{ p.date_to }}{% endif %}
+              {% if p.time_text %} · {{ p.time_text }}{% endif %}<br />
+              {{ p.venue }} · {{ p.category }}
+              {% if p.price_text %} · {{ p.price_text }}{% endif %}
+              {% if p.detail_url %}<br /><a href="{{ p.detail_url }}" target="_blank" rel="noopener">enlace</a>{% endif %}
+            </span>
+          </td>
+          <td class="meta">
+            {{ p.sender_name or '—' }}
+            {% if p.sender_note %}<br />{{ p.sender_note }}{% endif %}
+          </td>
+          <td class="meta">{{ p.created_at }}</td>
+          <td>
+            <form method="post" action="{{ url_for('admin_panel.proposal_approve', pending_id=p.id) }}" style="display:inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <button type="submit">Aprobar</button>
+            </form>
+            <form method="post" action="{{ url_for('admin_panel.proposal_reject', pending_id=p.id) }}" style="display:inline" onsubmit="return confirm('¿Rechazar este evento?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <button type="submit">Rechazar</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="meta">No hay propuestas pendientes.</p>
+    {% endif %}
+  </body>
+</html>

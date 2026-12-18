@@ -51,7 +51,69 @@ def index():
         "admin/index.html",
         agendas=dbmod.list_agendas(active_only=False),
         users=dbmod.list_users(),
+        pending_count=dbmod.count_pending_events(),
     )
+
+
+@bp.get("/propuestas/")
+@superadmin_required
+def proposals():
+    pending = dbmod.list_pending_events(status="pending")
+    return render_template(
+        "admin/proposals.html",
+        pending=pending,
+    )
+
+
+@bp.post("/propuestas/<int:pending_id>/aprobar")
+@superadmin_required
+def proposal_approve(pending_id: int):
+    validate_csrf()
+    from flask import g
+
+    row = dbmod.get_pending_event(pending_id)
+    if not row or row.get("status") != "pending":
+        flash("Propuesta no encontrada o ya revisada.", "error")
+        return _redirect_admin(url_for("admin_panel.proposals"))
+    payload = {
+        "title": row["title"],
+        "date_from": row["date_from"],
+        "date_to": row["date_to"],
+        "time_text": row.get("time_text") or "",
+        "venue": row.get("venue") or "",
+        "category": row.get("category") or "",
+        "detail_url": row.get("detail_url") or "",
+        "price_text": row.get("price_text") or "",
+    }
+    published_id = row.get("published_event_id")
+    if published_id:
+        dbmod.update_event(int(published_id), payload)
+        event_id = int(published_id)
+    else:
+        event_id = dbmod.create_event(
+            int(row["agenda_id"]),
+            payload,
+            created_by=int(g.user["id"]) if g.get("user") else None,
+        )
+        dbmod.set_pending_published_event(pending_id, event_id)
+    dbmod.set_pending_status(pending_id, "approved", int(g.user["id"]))
+    flash("Evento aprobado y publicado en la agenda.", "ok")
+    return _redirect_admin(url_for("admin_panel.proposals"))
+
+
+@bp.post("/propuestas/<int:pending_id>/rechazar")
+@superadmin_required
+def proposal_reject(pending_id: int):
+    validate_csrf()
+    from flask import g
+
+    row = dbmod.get_pending_event(pending_id)
+    if not row or row.get("status") != "pending":
+        flash("Propuesta no encontrada o ya revisada.", "error")
+        return _redirect_admin(url_for("admin_panel.proposals"))
+    dbmod.set_pending_status(pending_id, "rejected", int(g.user["id"]))
+    flash("Evento rechazado.", "ok")
+    return _redirect_admin(url_for("admin_panel.proposals"))
 
 
 @bp.route("/agendas/nueva", methods=["GET", "POST"])
@@ -65,15 +127,15 @@ def agenda_new():
         scraper_package = (request.form.get("scraper_package") or "").strip() or None
         notify_email = (request.form.get("notify_email") or "").strip() or None
         if slug in _RESERVED_SLUGS:
-            flash("Ese slug está reservado.", "error")
+            flash("Ese identificador está reservado.", "error")
         elif not _slug_ok(slug):
-            flash("Slug inválido (solo a-z, 0-9 y guiones).", "error")
+            flash("Identificador inválido (solo a-z, 0-9 y guiones).", "error")
         elif not name:
             flash("El nombre es obligatorio.", "error")
         elif kind not in ("scraper", "curated"):
             flash("Tipo de agenda inválido.", "error")
         elif dbmod.get_agenda_by_slug(slug, active_only=False):
-            flash("Ya existe una agenda con ese slug.", "error")
+            flash("Ya existe una agenda con ese identificador.", "error")
         else:
             if kind == "scraper" and not scraper_package:
                 scraper_package = f"scraper.{slug}"
@@ -87,7 +149,7 @@ def agenda_new():
 @superadmin_required
 def agenda_edit(agenda_id: int):
     agenda = dbmod.get_agenda_by_id(agenda_id)
-        if not agenda:
+    if not agenda:
         flash("Agenda no encontrada.", "error")
         return _redirect_admin(url_for("admin_panel.index"))
     if request.method == "POST":
@@ -151,3 +213,92 @@ def user_new():
             flash("Usuario creado.", "ok")
             return _redirect_admin(url_for("admin_panel.index"))
     return render_template("admin/user_form.html")
+
+
+def _smtp_page_context(**extra):
+    from flask import g
+
+    smtp = dbmod.get_smtp_settings()
+    from eventos_app.mail import resolve_notify_email
+
+    default_to = resolve_notify_email(None)
+    if not default_to and g.get("user"):
+        default_to = (g.user.get("email") or "").strip()
+    ctx = {
+        "smtp": smtp,
+        "password_set": bool((smtp.get("smtp_password") or "").strip()),
+        "test_to": default_to,
+    }
+    ctx.update(extra)
+    return ctx
+
+
+@bp.route("/smtp/", methods=["GET", "POST"])
+@superadmin_required
+def smtp_settings():
+    if request.method == "POST":
+        validate_csrf()
+        port_raw = (request.form.get("smtp_port") or "587").strip() or "587"
+        try:
+            port = int(port_raw)
+            if port < 1 or port > 65535:
+                raise ValueError("port")
+        except ValueError:
+            flash("Puerto SMTP inválido.", "error")
+            return render_template("admin/smtp.html", **_smtp_page_context())
+        dbmod.update_smtp_settings(
+            {
+                "smtp_host": (request.form.get("smtp_host") or "").strip(),
+                "smtp_port": str(port),
+                "smtp_user": (request.form.get("smtp_user") or "").strip(),
+                "smtp_password": request.form.get("smtp_password") or "",
+                "smtp_from": (request.form.get("smtp_from") or "").strip(),
+                "smtp_tls": "1" if request.form.get("smtp_tls") == "1" else "0",
+                "smtp_ssl": "1" if request.form.get("smtp_ssl") == "1" else "0",
+            },
+            keep_password_if_blank=True,
+        )
+        flash("Ajustes SMTP guardados.", "ok")
+        return _redirect_admin(url_for("admin_panel.smtp_settings"))
+
+    return render_template("admin/smtp.html", **_smtp_page_context())
+
+
+@bp.post("/smtp/probar")
+@superadmin_required
+def smtp_test():
+    validate_csrf()
+    from eventos_app.mail import send_email_result
+
+    to_addr = (request.form.get("test_to") or "").strip()
+    if not to_addr or "@" not in to_addr:
+        flash("Indica un email de destino válido para la prueba.", "error")
+        return render_template(
+            "admin/smtp.html", **_smtp_page_context(test_to=to_addr)
+        )
+
+    smtp = dbmod.get_smtp_settings()
+    if not (smtp.get("smtp_host") or "").strip():
+        flash("Configura y guarda el host SMTP antes de probar.", "error")
+        return render_template(
+            "admin/smtp.html", **_smtp_page_context(test_to=to_addr)
+        )
+
+    ok, err = send_email_result(
+        [to_addr],
+        "[Eventos] Prueba SMTP",
+        "Hola,\n\nEsto es una prueba desde el panel de administración.\n"
+        "Si lo recibes, la configuración SMTP funciona.\n",
+    )
+    if ok:
+        flash(f"Correo de prueba enviado a {to_addr}.", "ok")
+    else:
+        flash(
+            "No se pudo enviar"
+            + (f": {err}" if err else ". Revisa host/usuario/contraseña."),
+            "error",
+        )
+    # Render (no redirect) so the banner is always visible in the same response.
+    return render_template(
+        "admin/smtp.html", **_smtp_page_context(test_to=to_addr)
+    )

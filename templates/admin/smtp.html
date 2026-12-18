@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SMTP — Admin</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 1.5rem; max-width: 520px; }
+      label { display: block; margin-top: 0.75rem; font-size: 0.9rem; }
+      input[type="text"],
+      input[type="email"],
+      input[type="password"],
+      input[type="number"] { width: 100%; padding: 0.45rem; box-sizing: border-box; }
+      label.check-row {
+        display: flex; align-items: center; gap: 0.5rem; margin-top: 1rem;
+      }
+      label.check-row input { width: auto; margin: 0; }
+      button { margin-top: 1rem; padding: 0.5rem 1rem; cursor: pointer; }
+      .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+      .actions button { margin-top: 0; }
+      .alert {
+        padding: 0.75rem 0.9rem; border-radius: 8px; margin: 0.75rem 0 1rem;
+        font-size: 0.95rem; border: 1px solid transparent;
+      }
+      .alert.ok { background: #ecfdf5; color: #166534; border-color: #a7f3d0; }
+      .alert.error { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
+      .meta { color: #666; font-size: 0.85rem; margin: 0.35rem 0 0; }
+      .card {
+        margin-top: 1.5rem; padding: 1rem; border: 1px solid #e5e7eb;
+        border-radius: 8px; background: #fafafa;
+      }
+      .card h2 { margin: 0 0 0.5rem; font-size: 1.05rem; }
+    </style>
+  </head>
+  <body>
+    <p><a href="{{ url_for('admin_panel.index') }}">← Admin</a></p>
+    <h1>Correo SMTP</h1>
+    <p class="meta">
+      Usado para avisar de propuestas en «Contribuir». Se guarda en la base de datos.
+    </p>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+        <div class="alert {{ cat }}" role="alert">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+    <form method="post" action="{{ url_for('admin_panel.smtp_settings') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <label>Host</label>
+      <input name="smtp_host" type="text" value="{{ smtp.smtp_host or '' }}" placeholder="mail.ejemplo.com" />
+      <label>Puerto</label>
+      <input name="smtp_port" type="number" min="1" max="65535" value="{{ smtp.smtp_port or '587' }}" />
+      <label>Usuario</label>
+      <input name="smtp_user" type="text" value="{{ smtp.smtp_user or '' }}" autocomplete="username" />
+      <label>Contraseña</label>
+      <input name="smtp_password" type="password" value="" autocomplete="new-password" placeholder="{% if password_set %}•••••••• (dejar vacío para no cambiar){% else %}{% endif %}" />
+      {% if password_set %}<p class="meta">Hay una contraseña guardada. Déjalo vacío para mantenerla.</p>{% endif %}
+      <label>Remitente (From)</label>
+      <input name="smtp_from" type="email" value="{{ smtp.smtp_from or '' }}" />
+      <label class="check-row">
+        <input type="checkbox" name="smtp_tls" value="1" {% if smtp.smtp_tls != '0' %}checked{% endif %} />
+        <span>STARTTLS</span>
+      </label>
+      <label class="check-row">
+        <input type="checkbox" name="smtp_ssl" value="1" {% if smtp.smtp_ssl == '1' %}checked{% endif %} />
+        <span>SSL directo (p. ej. puerto 465)</span>
+      </label>
+      <div class="actions">
+        <button type="submit">Guardar</button>
+      </div>
+    </form>
+
+    <section class="card">
+      <h2>Probar envío</h2>
+      <p class="meta">Usa la configuración ya guardada (guarda antes si has cambiado algo).</p>
+      <form method="post" action="{{ url_for('admin_panel.smtp_test') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+        <label>Destino</label>
+        <input name="test_to" type="email" required value="{{ test_to or '' }}" placeholder="tu@email.com" />
+        <div class="actions">
+          <button type="submit">Enviar correo de prueba</button>
+        </div>
+      </form>
+    </section>
+  </body>
+</html>

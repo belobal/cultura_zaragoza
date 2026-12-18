@@ -24,12 +24,12 @@
     <form method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
       {% if not agenda %}
-      <label>Slug</label>
+      <label>Identificador</label>
       <input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="personal1" />
       <label>Tipo</label>
       <select name="kind">
-        <option value="curated">curated (privada / eventos en BBDD)</option>
-        <option value="scraper">scraper (ciudad)</option>
+        <option value="curated">personalizada (eventos en BBDD)</option>
+        <option value="scraper">ciudad (scrapers)</option>
       </select>
       {% else %}
       <input type="hidden" name="action" value="save" />

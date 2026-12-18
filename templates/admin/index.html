@@ -8,16 +8,26 @@
       body { font-family: system-ui, sans-serif; margin: 1.5rem; max-width: 960px; }
       table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
       th, td { border: 1px solid #ddd; padding: 0.45rem 0.6rem; text-align: left; font-size: 0.9rem; }
-      .bar { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
+      .bar { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; }
       .ok { color: #166534; } .error { color: #8b1e2f; }
       a { color: #1d4ed8; }
+      .bar a.btn,
+      .bar button {
+        display: inline-block; padding: 0.4rem 0.75rem; border: 1px solid #ccc;
+        border-radius: 6px; background: #f3f4f6; color: #111; text-decoration: none;
+        font: inherit; cursor: pointer;
+      }
+      .bar a.btn:hover,
+      .bar button:hover { background: #e5e7eb; }
     </style>
   </head>
   <body>
     <div class="bar">
       <h1 style="margin:0;flex:1">Admin</h1>
-      <a href="{{ url_for('admin_panel.agenda_new') }}">Nueva agenda</a>
-      <a href="{{ url_for('admin_panel.user_new') }}">Nuevo usuario</a>
+      <a class="btn" href="{{ url_for('admin_panel.proposals') }}">Propuestas{% if pending_count %} ({{ pending_count }}){% endif %}</a>
+      <a class="btn" href="{{ url_for('admin_panel.smtp_settings') }}">SMTP / correo</a>
+      <a class="btn" href="{{ url_for('admin_panel.agenda_new') }}">Nueva agenda</a>
+      <a class="btn" href="{{ url_for('admin_panel.user_new') }}">Nuevo usuario</a>
       <form method="post" action="{{ url_for('auth.logout') }}" style="margin:0">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
         <button type="submit">Salir</button>
@@ -29,13 +39,13 @@
 
     <h2>Agendas</h2>
     <table>
-      <thead><tr><th>Slug</th><th>Nombre</th><th>Tipo</th><th>Activa</th><th></th></tr></thead>
+      <thead><tr><th>Identificador</th><th>Nombre</th><th>Tipo</th><th>Activa</th><th></th></tr></thead>
       <tbody>
         {% for a in agendas %}
         <tr>
           <td><code>{{ a.slug }}</code></td>
           <td>{{ a.name }}</td>
-          <td>{{ a.kind }}</td>
+          <td>{% if a.kind == 'curated' %}personalizada{% elif a.kind == 'scraper' %}ciudad{% else %}{{ a.kind }}{% endif %}</td>
           <td>{{ 'sí' if a.active else 'no' }}</td>
           <td>
             <a href="/{{ a.slug }}/">Ver</a>
