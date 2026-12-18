@@ -3,7 +3,7 @@
 Plataforma en Flask para agendas culturales:
 
 - **Ciudades (scrapers):** p. ej. [`/zaragoza/`](https://eventos.elebe.at/zaragoza/) agrega salas y fuentes bajo `scraper/zaragoza/`.
-- **Agendas privadas (curated):** lectura pública por URL + RSS; edición solo para usuarios asignados por un admin.
+- **Agendas personalizadas:** lectura pública por URL + RSS; edición solo para usuarios asignados por un admin.
 - **Raíz** `https://eventos.elebe.at/` → redirección a `/zaragoza/`.
 
 ## Instalación
@@ -34,7 +34,7 @@ También válido: `gunicorn "wsgi:create_app()"`. El código de la app está en 
 | `/zaragoza/` | Agenda scraper (desktop) |
 | `/zaragoza/m` | Móvil / PWA |
 | `/zaragoza/api/events` | JSON filtrado |
-| `/<slug>/` | Agenda curated (lectura pública) |
+| `/<slug>/` | Agenda personalizada (lectura pública) |
 | `/<slug>/rss.xml` | RSS público |
 | `/<slug>/editar/` | CRUD (login + membresía) |
 | `/admin/` | Superadmin: agendas y usuarios |

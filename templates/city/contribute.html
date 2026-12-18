@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Añadir eventos · {{ agenda.name }}</title>
+    <style>
+      :root { --brand: #8b1e2f; }
+      body { font-family: system-ui, sans-serif; margin: 0; color: #111; background: #fafafa; }
+      .wrap { max-width: 640px; margin: 0 auto; padding: 1.25rem 1rem 2.5rem; }
+      h1 { font-size: 1.35rem; margin: 0 0 0.35rem; }
+      .sub { color: #666; font-size: 0.92rem; margin: 0 0 1rem; line-height: 1.45; }
+      .card {
+        background: #fff; border: 1px solid #e5e7eb; border-radius: 10px;
+        padding: 1rem 1.1rem; margin-bottom: 1rem;
+      }
+      .card h2 { margin: 0 0 0.75rem; font-size: 1.05rem; }
+      label { display: block; font-size: 0.85rem; color: #444; margin: 0.55rem 0 0.25rem; }
+      input, select, textarea {
+        width: 100%; padding: 0.45rem 0.55rem; box-sizing: border-box;
+        border: 1px solid #d1d5db; border-radius: 6px; font: inherit;
+      }
+      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+      @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
+      button {
+        margin-top: 0.85rem; padding: 0.55rem 1rem; border-radius: 8px;
+        border: 1px solid #ddd; background: #f3f4f6; cursor: pointer; font: inherit;
+      }
+      button.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+      button.secondary { background: #fff; }
+      button.linkish { margin: 0; padding: 0.2rem 0.5rem; font-size: 0.8rem; }
+      .top { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; }
+      .top a { color: var(--brand); font-size: 0.9rem; }
+      #list .item {
+        border-bottom: 1px solid #eee; padding: 0.55rem 0; font-size: 0.9rem;
+        display: flex; gap: 0.5rem; justify-content: space-between; align-items: flex-start;
+      }
+      #list .item .actions { display: flex; flex-direction: column; gap: 0.25rem; }
+      .msg { padding: 0.6rem 0.75rem; border-radius: 8px; margin-bottom: 0.75rem; font-size: 0.9rem; }
+      .msg.ok { background: #ecfdf5; color: #166534; }
+      .msg.err { background: #fef2f2; color: #8b1e2f; }
+      .meta { color: #666; font-size: 0.85rem; }
+      .editing-banner {
+        display: none; margin-bottom: 0.75rem; padding: 0.5rem 0.65rem;
+        background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; font-size: 0.88rem;
+      }
+      .editing-banner.on { display: block; }
+      details.help { margin-top: 0.75rem; font-size: 0.88rem; color: #444; }
+      details.help summary { cursor: pointer; color: var(--brand); font-weight: 600; }
+      details.import-card > summary {
+        cursor: pointer; list-style: none; font-size: 1.05rem; font-weight: 600;
+      }
+      details.import-card > summary::-webkit-details-marker { display: none; }
+      details.import-card > summary::before { content: "▸ "; color: var(--brand); }
+      details.import-card[open] > summary::before { content: "▾ "; }
+      details.import-card > summary + * { margin-top: 0.75rem; }
+      pre.template {
+        margin: 0.6rem 0 0; padding: 0.75rem; background: #f3f4f6;
+        border-radius: 8px; overflow: auto; font-size: 0.78rem; line-height: 1.4;
+      }
+      .import-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.5rem; }
+      .import-row input[type="file"] { width: auto; flex: 1; min-width: 12rem; }
+      button.busy { opacity: 0.85; cursor: wait; pointer-events: none; }
+      button .spinner {
+        display: none; width: 0.95em; height: 0.95em; margin-right: 0.45em;
+        border: 2px solid rgba(255,255,255,0.35); border-top-color: #fff;
+        border-radius: 50%; vertical-align: -0.15em;
+        animation: spin 0.7s linear infinite;
+      }
+      button.secondary .spinner {
+        border-color: rgba(0,0,0,0.15); border-top-color: var(--brand);
+      }
+      button.busy .spinner { display: inline-block; }
+      .busy-overlay {
+        display: none; position: fixed; inset: 0; z-index: 50;
+        background: rgba(255,255,255,0.55); align-items: center; justify-content: center;
+        flex-direction: column; gap: 0.75rem; backdrop-filter: blur(1px);
+      }
+      .busy-overlay.on { display: flex; }
+      .busy-overlay .wheel {
+        width: 2.25rem; height: 2.25rem; border-radius: 50%;
+        border: 3px solid #e5e7eb; border-top-color: var(--brand);
+        animation: spin 0.7s linear infinite;
+      }
+      .busy-overlay .busy-text { color: #444; font-size: 0.95rem; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+  </head>
+  <body>
+    <div id="busy-overlay" class="busy-overlay" aria-live="polite" aria-busy="false" hidden>
+      <div class="wheel" aria-hidden="true"></div>
+      <div class="busy-text" id="busy-text">Enviando…</div>
+    </div>
+    <div class="wrap">
+      <div class="top">
+        <div>
+          <h1>Añadir eventos personalizados</h1>
+          <p class="sub">
+            Envía cada evento a revisión. Se guarda en este navegador para que puedas
+            editarlo después. Si aún no está aprobado, una nueva edición actualiza la
+            propuesta sin otro correo al administrador.
+          </p>
+        </div>
+        <a href="{{ url_for('city.index', slug=agenda_slug) }}">Volver a la agenda</a>
+      </div>
+
+      <div id="msg"></div>
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for cat, m in messages %}
+          <div class="msg {{ 'ok' if cat == 'ok' else 'err' }}">{{ m }}</div>
+        {% endfor %}
+      {% endwith %}
+
+      <section class="card">
+        <h2>Datos de quien envía (opcional)</h2>
+        <label for="sender_name">Nombre</label>
+        <input id="sender_name" placeholder="Tu nombre" />
+        <label for="sender_note">Nota</label>
+        <textarea id="sender_note" rows="2" placeholder="Contexto, ciclo…"></textarea>
+      </section>
+
+      <section class="card">
+        <h2 id="form-title">Nuevo evento</h2>
+        <div id="editing-banner" class="editing-banner">
+          Editando un envío anterior. Al guardar se actualizará la misma propuesta.
+          <button type="button" class="linkish" id="btn-cancel-edit">Cancelar edición</button>
+        </div>
+        <form id="form">
+          <input type="hidden" id="csrf_token" value="{{ csrf_token }}" />
+          <input type="hidden" id="client_id" value="" />
+          <label>Título *</label>
+          <input name="title" required placeholder="Jam de impro" />
+          <div class="row">
+            <div>
+              <label>Fecha inicio *</label>
+              <input name="date_from" type="date" required />
+            </div>
+            <div>
+              <label>Fecha fin</label>
+              <input name="date_to" type="date" />
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label>Hora</label>
+              <input name="time_text" placeholder="20:30" />
+            </div>
+            <div>
+              <label>Categoría *</label>
+              <select name="category" id="category" required>
+                <option value="">— elige —</option>
+                {% for c in categories %}
+                <option value="{{ c.name }}">{{ c.name }}</option>
+                {% endfor %}
+                <option value="__other__">Otra…</option>
+              </select>
+              <input id="category_other" placeholder="Escribe la categoría" hidden style="margin-top:.45rem" />
+            </div>
+          </div>
+          <label>Lugar *</label>
+          <select name="venue" id="venue" required>
+            <option value="">— elige —</option>
+            {% for v in venues_for_select %}
+            <option value="{{ v.name }}">{{ v.name }}</option>
+            {% endfor %}
+            <option value="__other__">Otro…</option>
+          </select>
+          <input id="venue_other" placeholder="Escribe el lugar" hidden style="margin-top:.45rem" />
+          <label>Enlace (Instagram, ficha…)</label>
+          <input name="detail_url" type="url" placeholder="https://" />
+          <label>Precio</label>
+          <input name="price_text" placeholder="Entrada libre" />
+          <button type="submit" class="primary" id="btn-submit"><span class="spinner" aria-hidden="true"></span><span class="btn-label">Enviar a revisión</span></button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Mis envíos en este navegador (<span id="count">0</span>)</h2>
+        <p class="meta" style="margin:0 0 0.5rem">
+          Solo visibles en este dispositivo/navegador. Puedes editarlos y volver a enviar.
+        </p>
+        <div id="list"></div>
+      </section>
+
+      <details class="card import-card">
+        <summary>Importar JSON</summary>
+        <p class="meta" style="margin:0">
+          Carga un fichero <code>.json</code>; cada evento se envía a revisión y queda
+          guardado en «Mis envíos».
+        </p>
+        <div class="import-row">
+          <input type="file" id="json_file" accept=".json,application/json" />
+          <button type="button" class="secondary" id="btn-import-json"><span class="spinner" aria-hidden="true"></span><span class="btn-label">Importar y enviar</span></button>
+        </div>
+        <details class="help">
+          <summary>Plantilla / formato del JSON</summary>
+          <p class="meta" style="margin:0.5rem 0 0">
+            Campos obligatorios por evento: <code>title</code>, <code>date_from</code> (<code>YYYY-MM-DD</code>),
+            <code>venue</code>, <code>category</code>.
+            Opcionales: <code>date_to</code>, <code>time_text</code>, <code>detail_url</code>, <code>price_text</code>,
+            <code>client_id</code> (si omites, se genera uno).
+            También puedes enviar solo un array <code>[…]</code> de eventos.
+          </p>
+          <pre class="template" id="json-template">{
+  "sender_name": "Ana",
+  "sender_note": "Ciclo de primavera",
+  "events": [
+    {
+      "title": "Jam de impro",
+      "date_from": "2027-03-15",
+      "date_to": "2027-03-15",
+      "time_text": "20:30",
+      "venue": "Sala López",
+      "category": "Teatro",
+      "detail_url": "https://ejemplo.org/evento",
+      "price_text": "Entrada libre"
+    },
+    {
+      "title": "Concierto acústico",
+      "date_from": "2027-03-20",
+      "venue": "La Lata de Bombillas",
+      "category": "Conciertos",
+      "time_text": "21:00",
+      "price_text": "12 €"
+    }
+  ]
+}</pre>
+        </details>
+      </details>
+    </div>
+
+    <script>
+      const AGENDA_SLUG = {{ agenda_slug|tojson }};
+      const SUBMIT_URL = {{ url_for('city.contribute_submit', slug=agenda_slug)|tojson }};
+      const STORAGE_KEY = "contrib:" + AGENDA_SLUG;
+
+      const form = document.getElementById("form");
+      const listEl = document.getElementById("list");
+      const countEl = document.getElementById("count");
+      const msgEl = document.getElementById("msg");
+      const catSel = document.getElementById("category");
+      const catOther = document.getElementById("category_other");
+      const venueSel = document.getElementById("venue");
+      const venueOther = document.getElementById("venue_other");
+      const clientIdEl = document.getElementById("client_id");
+      const formTitle = document.getElementById("form-title");
+      const editingBanner = document.getElementById("editing-banner");
+      const btnSubmit = document.getElementById("btn-submit");
+      const btnImport = document.getElementById("btn-import-json");
+      const busyOverlay = document.getElementById("busy-overlay");
+      const busyText = document.getElementById("busy-text");
+
+      function setBusy(on, label, button) {
+        if (busyOverlay) {
+          busyOverlay.classList.toggle("on", !!on);
+          busyOverlay.hidden = !on;
+          busyOverlay.setAttribute("aria-busy", on ? "true" : "false");
+        }
+        if (busyText && label) busyText.textContent = label;
+        document.body.style.cursor = on ? "wait" : "";
+        [btnSubmit, btnImport].forEach((b) => {
+          if (!b) return;
+          b.disabled = !!on;
+          b.classList.toggle("busy", !!on && b === button);
+        });
+        if (button) {
+          const lab = button.querySelector(".btn-label");
+          if (lab) {
+            if (on) {
+              if (!button.dataset.label) button.dataset.label = lab.textContent;
+              lab.textContent = label || "Enviando…";
+            } else if (button.dataset.label) {
+              lab.textContent = button.dataset.label;
+              delete button.dataset.label;
+            }
+          }
+        }
+      }
+
+      function loadStore() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return { sender_name: "", sender_note: "", events: [] };
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== "object") {
+            return { sender_name: "", sender_note: "", events: [] };
+          }
+          return {
+            sender_name: String(parsed.sender_name || ""),
+            sender_note: String(parsed.sender_note || ""),
+            events: Array.isArray(parsed.events) ? parsed.events : [],
+          };
+        } catch (e) {
+          return { sender_name: "", sender_note: "", events: [] };
+        }
+      }
+
+      function saveStore(store) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+      }
+
+      let store = loadStore();
+      if (store.sender_name) document.getElementById("sender_name").value = store.sender_name;
+      if (store.sender_note) document.getElementById("sender_note").value = store.sender_note;
+
+      function persistSender() {
+        store.sender_name = document.getElementById("sender_name").value;
+        store.sender_note = document.getElementById("sender_note").value;
+        saveStore(store);
+      }
+      document.getElementById("sender_name").addEventListener("change", persistSender);
+      document.getElementById("sender_note").addEventListener("change", persistSender);
+
+      function newClientId() {
+        if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+        return "c-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+      }
+
+      function toggleOther(sel, other) {
+        const isOther = sel.value === "__other__";
+        other.hidden = !isOther;
+        if (!isOther) other.value = "";
+        other.required = isOther;
+      }
+      catSel.addEventListener("change", () => toggleOther(catSel, catOther));
+      venueSel.addEventListener("change", () => toggleOther(venueSel, venueOther));
+
+      function resolve(sel, other) {
+        if (sel.value === "__other__") return (other.value || "").trim();
+        return (sel.value || "").trim();
+      }
+
+      function setSelectOrOther(sel, other, value) {
+        const v = String(value || "").trim();
+        const opts = Array.from(sel.options).map((o) => o.value);
+        if (v && opts.includes(v)) {
+          sel.value = v;
+          other.hidden = true;
+          other.value = "";
+          other.required = false;
+        } else if (v) {
+          sel.value = "__other__";
+          other.hidden = false;
+          other.value = v;
+          other.required = true;
+        } else {
+          sel.value = "";
+          other.hidden = true;
+          other.value = "";
+          other.required = false;
+        }
+      }
+
+      function escapeHtml(s) {
+        return String(s || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function showMsg(text, ok) {
+        msgEl.innerHTML = '<div class="msg ' + (ok ? "ok" : "err") + '">' + escapeHtml(text) + "</div>";
+      }
+
+      function clearEditing() {
+        clientIdEl.value = "";
+        formTitle.textContent = "Nuevo evento";
+        editingBanner.classList.remove("on");
+        const lab = btnSubmit.querySelector(".btn-label");
+        if (lab) lab.textContent = "Enviar a revisión";
+        else btnSubmit.textContent = "Enviar a revisión";
+        delete btnSubmit.dataset.label;
+      }
+
+      function startEdit(ev) {
+        clientIdEl.value = ev.client_id;
+        form.title.value = ev.title || "";
+        form.date_from.value = ev.date_from || "";
+        form.date_to.value = ev.date_to || "";
+        form.time_text.value = ev.time_text || "";
+        form.detail_url.value = ev.detail_url || "";
+        form.price_text.value = ev.price_text || "";
+        setSelectOrOther(catSel, catOther, ev.category);
+        setSelectOrOther(venueSel, venueOther, ev.venue);
+        formTitle.textContent = "Editar evento";
+        editingBanner.classList.add("on");
+        const lab = btnSubmit.querySelector(".btn-label");
+        if (lab) lab.textContent = "Guardar y enviar a revisión";
+        else btnSubmit.textContent = "Guardar y enviar a revisión";
+        delete btnSubmit.dataset.label;
+        form.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+
+      document.getElementById("btn-cancel-edit").addEventListener("click", () => {
+        form.reset();
+        catOther.hidden = true;
+        venueOther.hidden = true;
+        clearEditing();
+      });
+
+      function render() {
+        countEl.textContent = String(store.events.length);
+        listEl.innerHTML = "";
+        if (!store.events.length) {
+          listEl.innerHTML = "<p class='meta'>Aún no has enviado nada desde este navegador.</p>";
+          return;
+        }
+        store.events
+          .slice()
+          .sort((a, b) => String(b.updated_at || "").localeCompare(String(a.updated_at || "")))
+          .forEach((e) => {
+            const div = document.createElement("div");
+            div.className = "item";
+            div.innerHTML =
+              "<div><strong>" + escapeHtml(e.title) + "</strong><br/><span class='meta'>" +
+              escapeHtml(e.date_from) +
+              (e.time_text ? " · " + escapeHtml(e.time_text) : "") +
+              " · " + escapeHtml(e.venue) +
+              " · " + escapeHtml(e.category) +
+              "<br/>id: " + escapeHtml(e.client_id) +
+              "</span></div>";
+            const actions = document.createElement("div");
+            actions.className = "actions";
+            const editBtn = document.createElement("button");
+            editBtn.type = "button";
+            editBtn.className = "linkish";
+            editBtn.textContent = "Editar";
+            editBtn.addEventListener("click", () => startEdit(e));
+            const removeBtn = document.createElement("button");
+            removeBtn.type = "button";
+            removeBtn.className = "linkish";
+            removeBtn.textContent = "Quitar local";
+            removeBtn.title = "Solo borra la copia en este navegador (no anula la propuesta en el servidor)";
+            removeBtn.addEventListener("click", () => {
+              store.events = store.events.filter((x) => x.client_id !== e.client_id);
+              saveStore(store);
+              if (clientIdEl.value === e.client_id) {
+                form.reset();
+                clearEditing();
+              }
+              render();
+            });
+            actions.appendChild(editBtn);
+            actions.appendChild(removeBtn);
+            div.appendChild(actions);
+            listEl.appendChild(div);
+          });
+      }
+
+      function eventFromForm() {
+        const fd = new FormData(form);
+        const category = resolve(catSel, catOther);
+        const venue = resolve(venueSel, venueOther);
+        const title = String(fd.get("title") || "").trim();
+        const date_from = String(fd.get("date_from") || "").trim();
+        if (!title || !date_from || !category || !venue) {
+          return null;
+        }
+        const client_id = (clientIdEl.value || "").trim() || newClientId();
+        return {
+          client_id,
+          title,
+          date_from,
+          date_to: String(fd.get("date_to") || "").trim() || date_from,
+          time_text: String(fd.get("time_text") || "").trim(),
+          category,
+          venue,
+          detail_url: String(fd.get("detail_url") || "").trim(),
+          price_text: String(fd.get("price_text") || "").trim(),
+        };
+      }
+
+      function upsertLocal(ev) {
+        const now = new Date().toISOString();
+        const idx = store.events.findIndex((x) => x.client_id === ev.client_id);
+        const row = Object.assign({}, ev, {
+          updated_at: now,
+          created_at: idx >= 0 ? store.events[idx].created_at || now : now,
+        });
+        if (idx >= 0) store.events[idx] = row;
+        else store.events.push(row);
+        persistSender();
+        saveStore(store);
+      }
+
+      async function submitEvents(list) {
+        const r = await fetch(SUBMIT_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            "X-CSRF-Token": document.getElementById("csrf_token").value,
+          },
+          body: JSON.stringify({
+            sender_name: document.getElementById("sender_name").value,
+            sender_note: document.getElementById("sender_note").value,
+            events: list,
+            csrf_token: document.getElementById("csrf_token").value,
+          }),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) {
+          throw new Error("submit_failed");
+        }
+        return j;
+      }
+
+      form.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const event = eventFromForm();
+        if (!event) {
+          showMsg("Completa título, fecha, categoría y lugar.", false);
+          return;
+        }
+        setBusy(true, "Enviando a revisión…", btnSubmit);
+        try {
+          const j = await submitEvents([event]);
+          upsertLocal(event);
+          form.reset();
+          catOther.hidden = true;
+          venueOther.hidden = true;
+          clearEditing();
+          render();
+          const res = (j.results && j.results[0]) || {};
+          if (res.created) {
+            showMsg("Enviado a revisión. Se ha notificado al administrador.", true);
+          } else if (res.notify) {
+            showMsg("Actualizado y vuelto a revisión (notificación enviada).", true);
+          } else {
+            showMsg("Propuesta actualizada (sigue pendiente; sin nuevo correo).", true);
+          }
+        } catch (e) {
+          showMsg("No se pudo enviar. Revisa los datos e inténtalo de nuevo.", false);
+        } finally {
+          setBusy(false, "", btnSubmit);
+        }
+      });
+
+      function normalizeImportedEvent(raw) {
+        if (!raw || typeof raw !== "object") return null;
+        const title = String(raw.title || raw.titulo || "").trim();
+        const date_from = String(raw.date_from || raw.fecha || raw.fecha_inicio || "").trim();
+        const venue = String(raw.venue || raw.lugar || raw.sala || "").trim();
+        const category = String(raw.category || raw.categoria || raw.categoría || "").trim();
+        if (!title || !date_from || !venue || !category) return null;
+        const client_id = String(raw.client_id || "").trim() || newClientId();
+        return {
+          client_id,
+          title,
+          date_from,
+          date_to: String(raw.date_to || raw.fecha_fin || date_from).trim() || date_from,
+          time_text: String(raw.time_text || raw.hora || "").trim(),
+          venue,
+          category,
+          detail_url: String(raw.detail_url || raw.url || raw.enlace || "").trim(),
+          price_text: String(raw.price_text || raw.precio || "").trim(),
+        };
+      }
+
+      btnImport.addEventListener("click", async () => {
+        const input = document.getElementById("json_file");
+        const file = input.files && input.files[0];
+        if (!file) {
+          showMsg("Elige un fichero JSON primero.", false);
+          return;
+        }
+        setBusy(true, "Leyendo JSON…", btnImport);
+        const reader = new FileReader();
+        reader.onload = async () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || ""));
+            let list = [];
+            if (Array.isArray(parsed)) {
+              list = parsed;
+            } else if (parsed && typeof parsed === "object") {
+              if (parsed.sender_name) {
+                document.getElementById("sender_name").value = String(parsed.sender_name);
+              }
+              if (parsed.sender_note) {
+                document.getElementById("sender_note").value = String(parsed.sender_note);
+              }
+              list = Array.isArray(parsed.events) ? parsed.events : [];
+            }
+            const cleaned = [];
+            let skipped = 0;
+            list.forEach((raw) => {
+              const e = normalizeImportedEvent(raw);
+              if (e) cleaned.push(e);
+              else skipped += 1;
+            });
+            if (!cleaned.length) {
+              showMsg("Ningún evento válido en el JSON.", false);
+              return;
+            }
+            setBusy(true, "Enviando a revisión…", btnImport);
+            const j = await submitEvents(cleaned);
+            cleaned.forEach(upsertLocal);
+            input.value = "";
+            render();
+            showMsg(
+              "Enviados " + cleaned.length + " evento(s)" +
+                (skipped ? " (" + skipped + " omitidos)" : "") +
+                (j.mailed ? "." : " (sin SMTP configurado; guardados igual)."),
+              true
+            );
+          } catch (err) {
+            showMsg(
+              err && err.message === "submit_failed"
+                ? "No se pudo enviar el JSON al servidor."
+                : "JSON inválido: " + (err && err.message ? err.message : "no se pudo leer"),
+              false
+            );
+          } finally {
+            setBusy(false, "", btnImport);
+          }
+        };
+        reader.onerror = () => {
+          setBusy(false, "", btnImport);
+          showMsg("No se pudo leer el fichero.", false);
+        };
+        reader.readAsText(file, "UTF-8");
+      });
+
+      render();
+    </script>
+  </body>
+</html>

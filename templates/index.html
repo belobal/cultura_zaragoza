@@ -237,13 +237,13 @@
         <nav class="page-header-nav" aria-label="Enlaces">
           <a href="{{ url_for('city.mobile', slug=agenda_slug) }}">Versión móvil</a>
           <span class="sep" aria-hidden="true">·</span>
-          <a href="https://belo.elebe.at/ZaC/" target="_blank" rel="noopener noreferrer">Agenda alternativa</a>
+          <a href="{{ url_for('city.contribute', slug=agenda_slug) }}">Agenda alternativa</a>
         </nav>
       </header>
 
       <section class="panel filters-panel" aria-label="Filtros">
         <h2 class="panel-title">Filtros</h2>
-        <form method="get" action="/" id="filters-form">
+        <form method="get" action="{{ url_for('city.index', slug=agenda_slug) }}" id="filters-form">
           <div class="row">
             <div>
               <label for="date_from">Desde</label>
@@ -420,7 +420,7 @@
               <li><a href="https://www.zaragoza.es/sede/portal/cultura/fiestas-pilar/" target="_blank" rel="noopener noreferrer">Fiestas del Pilar — programación (Ayuntamiento)</a></li>
               <li><a href="https://www.teatrodelasesquinas.com/es/programacion-de-teatro-y-conciertos.html" target="_blank" rel="noopener noreferrer">Teatro de las Esquinas — programación</a></li>
               <li>Mapa: teselas <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></li>
-              <li><a href="https://belo.elebe.at/ZaC/" target="_blank" rel="noopener noreferrer">Agenda alternativa</a> — propuestas y publicación de eventos</li>
+              <li><a href="{{ url_for('city.contribute', slug=agenda_slug) }}">Agenda alternativa</a> — añadir eventos personalizados</li>
             </ul>
           </div>
           <aside class="footer-qr" aria-label="Código QR de la agenda">

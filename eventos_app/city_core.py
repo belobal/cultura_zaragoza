@@ -1620,6 +1620,50 @@ def _schedule_events_cache_refresh() -> None:
     ).start()
 
 
+def _db_contribution_events_for_scraper_agendas() -> List[dict]:
+    """
+    Approved community contributions stored in SQLite for scraper (city) agendas.
+    Merged on every request so approvals appear without waiting for scrape TTL.
+    """
+    try:
+        from eventos_app import db as dbmod
+    except Exception:
+        return []
+    out: List[dict] = []
+    try:
+        for agenda in dbmod.list_agendas(active_only=True):
+            if agenda.get("kind") != "scraper":
+                continue
+            for r in dbmod.list_curated_events(int(agenda["id"])):
+                try:
+                    df = datetime.strptime(str(r["date_from"])[:10], "%Y-%m-%d").date()
+                    dt = datetime.strptime(
+                        str(r.get("date_to") or r["date_from"])[:10], "%Y-%m-%d"
+                    ).date()
+                except Exception:
+                    continue
+                venue = (r.get("venue") or "").strip()
+                category = (r.get("category") or "Agenda alternativa").strip()
+                out.append(
+                    {
+                        "title": (r.get("title") or "").strip() or "(sin título)",
+                        "category": category,
+                        "category_slug": _slugify_venue_label(category),
+                        "venue": venue or None,
+                        "venue_slug": _slugify_venue_label(venue) if venue else None,
+                        "date_from": df,
+                        "date_to": dt,
+                        "time_text": (r.get("time_text") or "").strip() or None,
+                        "price_text": (r.get("price_text") or "").strip() or None,
+                        "detail_url": (r.get("detail_url") or "").strip() or "",
+                        "source": "contribucion",
+                    }
+                )
+    except Exception:
+        return []
+    return out
+
+
 def get_events_cached():
     """
     In-memory events cache.
@@ -1630,13 +1674,19 @@ def get_events_cached():
     """
     global _EVENTS_CACHE, _EVENTS_CACHE_AT
 
+    def _with_contributions(base: List[dict]) -> List[dict]:
+        extra = _db_contribution_events_for_scraper_agendas()
+        if not extra:
+            return base
+        return list(base) + extra
+
     # Treat [] as uncached so a timed-out cold start can retry.
     if _events_cache_fresh():
-        return _EVENTS_CACHE
+        return _with_contributions(_EVENTS_CACHE or [])
 
     with _EVENTS_CACHE_LOCK:
         if _events_cache_fresh():
-            return _EVENTS_CACHE
+            return _with_contributions(_EVENTS_CACHE or [])
         # Have something to show → serve it and refresh later.
         if _EVENTS_CACHE:
             stale = _EVENTS_CACHE
@@ -1648,20 +1698,20 @@ def get_events_cached():
     if stale is not None:
         if not already:
             _schedule_events_cache_refresh()
-        return stale
+        return _with_contributions(stale)
 
     # Cold start: must block once.
     with _EVENTS_CACHE_LOCK:
         if _events_cache_fresh():
-            return _EVENTS_CACHE
+            return _with_contributions(_EVENTS_CACHE or [])
         if _EVENTS_CACHE:
             _schedule_events_cache_refresh()
-            return _EVENTS_CACHE
+            return _with_contributions(_EVENTS_CACHE)
         events = _fetch_all_events_blocking()
         # Never pin an empty list forever (cold-start timeouts).
         _EVENTS_CACHE = events or None
         _EVENTS_CACHE_AT = time.time() if _EVENTS_CACHE else None
-        return events or []
+        return _with_contributions(events or [])
 
 
 def _available_categories(events):

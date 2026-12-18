@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import threading
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -12,10 +13,13 @@ from flask import (
     Response,
     abort,
     current_app,
+    flash,
     jsonify,
+    redirect,
     render_template,
     request,
     send_from_directory,
+    url_for,
 )
 
 from eventos_app import db as dbmod
@@ -37,6 +41,7 @@ from eventos_app.city_core import (
     _coerce_event_dates,
     get_events_cached,
 )
+from eventos_app.csrf import validate_csrf
 from scraper.cache_policy import force_cache_refresh
 
 bp = Blueprint("city", __name__)
@@ -288,6 +293,142 @@ def cache_json_file(slug: str, name: str):
         mimetype="application/json",
         max_age=0,
     )
+
+
+@bp.get("/<slug>/contribuir/")
+def contribute(slug: str):
+    """Public form to propose custom events for a scraper (city) agenda."""
+    agenda = _require_scraper_agenda(slug)
+    all_events = get_events_cached()
+    categories = _available_categories(all_events)
+    venues = _available_venues_for_select(all_events)
+    return render_template(
+        "city/contribute.html",
+        agenda=agenda,
+        agenda_slug=slug,
+        categories=categories,
+        venues_for_select=venues,
+    )
+
+
+def _normalize_client_id(raw) -> str:
+    """Accept UUID-like ids from the browser (max 64 chars)."""
+    s = str(raw or "").strip()
+    if not s or len(s) > 64:
+        return ""
+    if not re.fullmatch(r"[A-Za-z0-9._\-]+", s):
+        return ""
+    return s
+
+
+@bp.post("/<slug>/contribuir/")
+def contribute_submit(slug: str):
+    agenda = _require_scraper_agenda(slug)
+    validate_csrf()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        # Fallback: classic form with a single event
+        data = {
+            "sender_name": request.form.get("sender_name") or "",
+            "sender_note": request.form.get("sender_note") or "",
+            "events": [
+                {
+                    "client_id": request.form.get("client_id") or "",
+                    "title": request.form.get("title") or "",
+                    "date_from": request.form.get("date_from") or "",
+                    "date_to": request.form.get("date_to") or "",
+                    "time_text": request.form.get("time_text") or "",
+                    "venue": request.form.get("venue") or "",
+                    "category": request.form.get("category") or "",
+                    "detail_url": request.form.get("detail_url") or "",
+                    "price_text": request.form.get("price_text") or "",
+                }
+            ],
+        }
+    events = data.get("events")
+    if not isinstance(events, list) or not events:
+        return jsonify({"ok": False, "error": "empty"}), 400
+    if len(events) > 50:
+        return jsonify({"ok": False, "error": "too_many"}), 400
+
+    sender_name = (data.get("sender_name") or "").strip()
+    sender_note = (data.get("sender_note") or "").strip()
+    results = []
+    notify_new = []
+    notify_updated = []
+
+    for raw in events:
+        if not isinstance(raw, dict):
+            continue
+        title = (raw.get("title") or "").strip()
+        date_from = (raw.get("date_from") or "").strip()
+        venue = (raw.get("venue") or "").strip()
+        category = (raw.get("category") or "").strip()
+        client_id = _normalize_client_id(raw.get("client_id"))
+        if not title or not date_from or not venue or not category or not client_id:
+            continue
+        payload = {
+            "client_id": client_id,
+            "title": title,
+            "date_from": date_from,
+            "date_to": (raw.get("date_to") or date_from).strip() or date_from,
+            "time_text": (raw.get("time_text") or "").strip(),
+            "venue": venue,
+            "category": category,
+            "detail_url": (raw.get("detail_url") or "").strip(),
+            "price_text": (raw.get("price_text") or "").strip(),
+        }
+        try:
+            out = dbmod.upsert_pending_by_client_id(
+                int(agenda["id"]),
+                client_id,
+                payload,
+                sender_name=sender_name,
+                sender_note=sender_note,
+            )
+        except ValueError:
+            continue
+        results.append(out)
+        if out.get("notify"):
+            if out.get("created"):
+                notify_new.append(payload)
+            else:
+                notify_updated.append(payload)
+
+    if not results:
+        return jsonify({"ok": False, "error": "invalid_events"}), 400
+
+    from eventos_app.mail import notify_contribution
+
+    mailed = False
+    if notify_new:
+        mailed = notify_contribution(
+            agenda,
+            events=notify_new,
+            sender_name=sender_name,
+            sender_note=sender_note,
+            kind="new",
+        ) or mailed
+    if notify_updated:
+        mailed = notify_contribution(
+            agenda,
+            events=notify_updated,
+            sender_name=sender_name,
+            sender_note=sender_note,
+            kind="updated",
+        ) or mailed
+
+    if request.is_json or request.headers.get("Accept", "").find("application/json") >= 0:
+        return jsonify(
+            {
+                "ok": True,
+                "count": len(results),
+                "results": results,
+                "mailed": mailed,
+            }
+        )
+    flash(f"Enviados {len(results)} evento(s) a revisión. Gracias.", "ok")
+    return redirect(url_for("city.contribute", slug=slug))
 
 
 def start_warm_cache() -> None:

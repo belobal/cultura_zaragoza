@@ -17,9 +17,12 @@ def ensure_csrf_token() -> str:
 
 def validate_csrf() -> None:
     expected = session.get("_csrf")
-    got = None
     from flask import request
 
     got = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token")
+    if not got and request.is_json:
+        body = request.get_json(silent=True) or {}
+        if isinstance(body, dict):
+            got = body.get("csrf_token")
     if not expected or not got or not secrets.compare_digest(str(expected), str(got)):
         abort(400, description="CSRF token missing or invalid")
