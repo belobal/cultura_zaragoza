@@ -45,6 +45,10 @@ def _sqlite_uri() -> str:
 
 def create_app() -> Flask:
     _load_dotenv(ROOT / ".env")
+    # Disk scraper caches default to 6h unless overridden in the environment.
+    from scraper.cache_policy import DEFAULT_DISK_TTL_SECONDS
+
+    os.environ.setdefault("EVENT_CACHE_TTL_SECONDS", str(DEFAULT_DISK_TTL_SECONDS))
 
     app = Flask(
         __name__,

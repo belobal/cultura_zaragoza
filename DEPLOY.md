@@ -53,7 +53,8 @@ Optional env vars:
 
 - `AGGREGATOR_MAX_WORKERS` (default 12)
 - `AGGREGATOR_FETCH_TIMEOUT_SECONDS` (default 120)
-- `EVENT_CACHE_TTL_SECONDS` (default 3600)
+- `EVENT_CACHE_TTL_SECONDS` — on-disk scraper TTL (default 21600 = 6h)
+- `EVENTS_CACHE_TTL_SECONDS` — in-memory aggregate TTL (default 300)
 - `CENTROS_CIVICOS_HORIZON_DAYS` (default 90)
 - `DATABASE_PATH` — SQLite file for agendas/users/events
 - `SECRET_KEY` — Flask sessions (required in production)

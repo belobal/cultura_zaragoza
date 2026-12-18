@@ -18,7 +18,7 @@ datetime.strptime("2000-01-01", "%Y-%m-%d")
 from flask import Response, render_template
 
 from scraper.geocode import get_venue_coords
-from scraper.cache_policy import force_cache_refresh
+from scraper.cache_policy import prefer_disk_only
 from scraper.zaragoza import fetchers as zaragoza_fetchers
 
 
@@ -96,7 +96,7 @@ _EVENTS_CACHE_REFRESHING = False
 # Memory TTL: short so curated JSON edits (ZaC) show up soon. Expired hits
 # still serve the last list immediately and refresh in the background
 # (stale-while-revalidate), so page loads stay fast. Override with
-# EVENTS_CACHE_TTL_SECONDS.
+# EVENTS_CACHE_TTL_SECONDS. Disk TTL is separate (EVENT_CACHE_TTL_SECONDS, 6h).
 _EVENTS_CACHE_TTL_SECONDS = float(os.environ.get("EVENTS_CACHE_TTL_SECONDS", "300"))
 
 # Parallel source fetch (override via env if needed).
@@ -1670,9 +1670,10 @@ def get_events_cached():
 
     Fresh hits return immediately. Expired hits return the last known list and
     refresh in the background (stale-while-revalidate) so page loads stay fast.
-    Only a true cold start (empty cache) blocks on a full scrape.
+    Cold start fills from on-disk caches (no network); live scrape only if
+    disk is empty, otherwise a background refresh follows.
     """
-    global _EVENTS_CACHE, _EVENTS_CACHE_AT
+    global _EVENTS_CACHE, _EVENTS_CACHE_AT, _EVENTS_CACHE_REFRESHING
 
     def _with_contributions(base: List[dict]) -> List[dict]:
         extra = _db_contribution_events_for_scraper_agendas()
@@ -1700,15 +1701,24 @@ def get_events_cached():
             _schedule_events_cache_refresh()
         return _with_contributions(stale)
 
-    # Cold start: must block once.
+    # Cold start: load disk only (no network). Live refresh runs in background.
+    with prefer_disk_only():
+        disk_events = _fetch_all_events_blocking()
+
     with _EVENTS_CACHE_LOCK:
         if _events_cache_fresh():
             return _with_contributions(_EVENTS_CACHE or [])
         if _EVENTS_CACHE:
             _schedule_events_cache_refresh()
             return _with_contributions(_EVENTS_CACHE)
-        events = _fetch_all_events_blocking()
-        # Never pin an empty list forever (cold-start timeouts).
+        if disk_events:
+            _EVENTS_CACHE = disk_events
+            _EVENTS_CACHE_AT = time.time()
+            return _with_contributions(disk_events)
+
+    # No on-disk data at all: one blocking live scrape.
+    events = _fetch_all_events_blocking()
+    with _EVENTS_CACHE_LOCK:
         _EVENTS_CACHE = events or None
         _EVENTS_CACHE_AT = time.time() if _EVENTS_CACHE else None
         return _with_contributions(events or [])

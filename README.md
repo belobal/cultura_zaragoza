@@ -58,7 +58,7 @@ python scripts/import_zac_feed.py --slug alternativa --name "Agenda alternativa"
 
 Los scrapers viven en `scraper/zaragoza/`. Compartidos: `scraper/geocode.py`, `scraper/cache_policy.py`.
 
-Variables útiles: `EVENT_CACHE_TTL_SECONDS`, `AGGREGATOR_MAX_WORKERS`, `CURATED_EVENTS_JSON_URL`, `CODE_UPDATED_AT`.
+Variables útiles: `EVENT_CACHE_TTL_SECONDS` (disco, default 6h), `EVENTS_CACHE_TTL_SECONDS` (RAM, default 5m), `AGGREGATOR_MAX_WORKERS`, `CURATED_EVENTS_JSON_URL`, `CODE_UPDATED_AT`.
 
 ## Deploy / APK
 

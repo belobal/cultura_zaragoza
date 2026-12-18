@@ -21,7 +21,7 @@ LIST_URL = f"{BASE_URL}/zaragoza/la-campana-underground-zaragoza"
 
 CACHE_DIR = Path(__file__).resolve().parents[2] / "cache"
 CACHE_FILE = CACHE_DIR / "la_campana_underground_events.json"
-DEFAULT_TTL_SECONDS = 60 * 60
+DEFAULT_TTL_SECONDS = 6 * 60 * 60  # 6h
 _CACHE_SCHEMA_VERSION = 1
 
 SOURCE = "la_campana_underground"

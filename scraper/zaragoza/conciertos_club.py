@@ -19,7 +19,7 @@ LIST_URL = f"{BASE}/zaragoza"
 
 CACHE_DIR = Path(__file__).resolve().parents[2] / "cache"
 CACHE_FILE = CACHE_DIR / "conciertos_club_events.json"
-DEFAULT_TTL_SECONDS = 60 * 60
+DEFAULT_TTL_SECONDS = 6 * 60 * 60  # 6h
 _CACHE_SCHEMA_VERSION = 2
 
 SOURCE = "conciertos_club"

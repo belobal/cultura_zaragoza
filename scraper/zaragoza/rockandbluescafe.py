@@ -27,7 +27,7 @@ DETAIL_URL = CAFE_HOME_URL
 CACHE_DIR = Path(__file__).resolve().parents[2] / "cache"
 CACHE_FILE = CACHE_DIR / "rockandbluescafe_events.json"
 
-DEFAULT_TTL_SECONDS = 60 * 60  # 1h
+DEFAULT_TTL_SECONDS = 6 * 60 * 60  # 6h
 _CACHE_SCHEMA_VERSION = 7
 
 _MONTHS_ES = {

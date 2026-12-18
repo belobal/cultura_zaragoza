@@ -42,7 +42,7 @@ from eventos_app.city_core import (
     get_events_cached,
 )
 from eventos_app.csrf import validate_csrf
-from scraper.cache_policy import force_cache_refresh
+from scraper.cache_policy import prefer_disk_only
 
 bp = Blueprint("city", __name__)
 
@@ -436,18 +436,16 @@ def contribute_submit(slug: str):
 
 
 def start_warm_cache() -> None:
+    """Fill memory cache from on-disk scraper caches only (no network on boot)."""
+
     def _warm() -> None:
         try:
-            fast_events = _load_all_sources_parallel()
-            if fast_events:
-                for e in fast_events:
-                    _coerce_event_dates(e)
-                _maybe_set_events_cache(fast_events)
-            with force_cache_refresh():
+            with prefer_disk_only():
                 events = _load_all_sources_parallel()
-            for e in events:
-                _coerce_event_dates(e)
-            _maybe_set_events_cache(events)
+            if events:
+                for e in events:
+                    _coerce_event_dates(e)
+                _maybe_set_events_cache(events)
         except Exception:
             pass
 

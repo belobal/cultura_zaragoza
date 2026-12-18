@@ -33,7 +33,7 @@ DEFAULT_LOCAL_CSV = DATA_DIR / "eventos_curados.csv"
 DEFAULT_LOCAL_JSON = DATA_DIR / "eventos_curados.json"
 # Curated feed is edited occasionally; longer TTL keeps cold loads fast.
 # Override with CURATED_EVENTS_TTL_SECONDS when updates should appear sooner.
-DEFAULT_TTL_SECONDS = 60 * 60
+DEFAULT_TTL_SECONDS = 6 * 60 * 60  # 6h
 _CACHE_SCHEMA_VERSION = 2
 
 SOURCE = "eventos_curados"

@@ -20,7 +20,7 @@ ENTRADAS_URL = "https://www.almozandiateatro.es/eljardindelasartes/entradas/"
 
 CACHE_DIR = Path(__file__).resolve().parents[2] / "cache"
 CACHE_FILE = CACHE_DIR / "jardin_de_las_artes_events.json"
-DEFAULT_TTL_SECONDS = 60 * 60
+DEFAULT_TTL_SECONDS = 6 * 60 * 60  # 6h
 _CACHE_SCHEMA_VERSION = 1
 
 SOURCE = "jardin_de_las_artes"

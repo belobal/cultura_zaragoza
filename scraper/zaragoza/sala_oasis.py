@@ -24,7 +24,7 @@ AJAX_URL = "https://www.salaoasis.com/?evo-ajax=eventon_init_load"
 
 CACHE_DIR = Path(__file__).resolve().parents[2] / "cache"
 CACHE_FILE = CACHE_DIR / "sala_oasis_events.json"
-DEFAULT_TTL_SECONDS = 60 * 60
+DEFAULT_TTL_SECONDS = 6 * 60 * 60  # 6h
 _CACHE_SCHEMA_VERSION = 1
 
 SOURCE = "sala_oasis"

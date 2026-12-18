@@ -27,7 +27,7 @@ LIST_URL = "https://www.zaragoza.es/sede/portal/cultura/actividades"
 CACHE_DIR = Path(__file__).resolve().parents[2] / "cache"
 CACHE_FILE = CACHE_DIR / "zaragoza_cultura_events.json"
 
-DEFAULT_TTL_SECONDS = 60 * 60
+DEFAULT_TTL_SECONDS = 6 * 60 * 60  # 6h
 _CACHE_SCHEMA_VERSION = 2
 _HTTP_TIMEOUT = float(os.environ.get("FETCH_TIMEOUT", "12"))
 _DETAIL_TIMEOUT = float(os.environ.get("ZARAGOZA_CULTURA_DETAIL_TIMEOUT", "12"))

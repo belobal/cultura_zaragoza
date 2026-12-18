@@ -26,7 +26,7 @@ HOME_URL = "https://elcorazonverdebar.com/"
 
 CACHE_DIR = Path(__file__).resolve().parents[2] / "cache"
 CACHE_FILE = CACHE_DIR / "corazon_verde_events.json"
-DEFAULT_TTL_SECONDS = 60 * 60
+DEFAULT_TTL_SECONDS = 6 * 60 * 60  # 6h
 _CACHE_SCHEMA_VERSION = 1
 
 SOURCE = "corazon_verde"

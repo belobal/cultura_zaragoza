@@ -174,7 +174,7 @@ def scrape_events() -> List[Dict[str, Any]]:
 
 
 def get_events() -> List[Dict[str, Any]]:
-    ttl_seconds = int(os.environ.get("EVENT_CACHE_TTL_SECONDS", "3600"))
+    ttl_seconds = int(os.environ.get("EVENT_CACHE_TTL_SECONDS", str(6 * 60 * 60)))
     from scraper.cache_policy import get_disk_events
 
     cached = get_disk_events(_load_cache, ttl_seconds)
