@@ -476,7 +476,9 @@
         </div>
         <nav class="top-links" aria-label="Enlaces">
           <a href="/">Web completa</a>
-          <a href="{{ url_for('city.contribute', slug=agenda_slug) }}">Agenda alternativa</a>
+          {% if contribute_enabled %}
+          <a href="{{ url_for('city.contribute', slug=agenda_slug) }}">Contribuir</a>
+          {% endif %}
         </nav>
       </header>
 
@@ -575,10 +577,12 @@
         ({{ date_from|fmt_long_es }} — {{ date_to|fmt_long_es }})
       </p>
 
+      {% if contribute_enabled %}
       <p class="curated-hint">
         ¿Falta un evento?
-        <a href="{{ url_for('city.contribute', slug=agenda_slug) }}">Añadir eventos personalizados</a>
+        <a href="{{ url_for('city.contribute', slug=agenda_slug) }}">Contribuir</a>
       </p>
+      {% endif %}
 
       {% if events %}
         {% for day, day_events in events_by_day %}
@@ -618,8 +622,10 @@
           />
           <span>Escanea o muestra este código para compartir la agenda</span>
         </div>
-        <a href="{{ url_for('city.contribute', slug=agenda_slug) }}">Agenda alternativa</a>
+        {% if contribute_enabled %}
+        <a href="{{ url_for('city.contribute', slug=agenda_slug) }}">Contribuir</a>
         — añadir eventos personalizados.
+        {% endif %}
         {% if code_updated_at %}
         <br />Última actualización del código: {{ code_updated_at|fmt_long_es }}.
         {% endif %}

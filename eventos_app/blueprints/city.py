@@ -298,6 +298,8 @@ def cache_json_file(slug: str, name: str):
 @bp.get("/<slug>/contribuir/")
 def contribute(slug: str):
     """Public form to propose custom events for a scraper (city) agenda."""
+    if not dbmod.contribute_feature_enabled():
+        abort(404)
     agenda = _require_scraper_agenda(slug)
     all_events = get_events_cached()
     categories = _available_categories(all_events)
@@ -323,6 +325,8 @@ def _normalize_client_id(raw) -> str:
 
 @bp.post("/<slug>/contribuir/")
 def contribute_submit(slug: str):
+    if not dbmod.contribute_feature_enabled():
+        abort(404)
     agenda = _require_scraper_agenda(slug)
     validate_csrf()
     data = request.get_json(silent=True)

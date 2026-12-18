@@ -63,6 +63,39 @@ def _tables_ready(conn: sqlite3.Connection) -> bool:
     return row is not None
 
 
+def contribute_feature_enabled() -> bool:
+    """
+    True when public contributions can work on this server.
+
+    Hidden until there is runtime config (.env or SECRET_KEY from the
+    environment) and a migrated SQLite DB with pending_events.
+    """
+    has_env_file = (ROOT / ".env").is_file()
+    has_runtime_secrets = bool((os.environ.get("SECRET_KEY") or "").strip())
+    if not has_env_file and not has_runtime_secrets:
+        return False
+
+    path = db_path()
+    if not path.is_file():
+        return False
+
+    try:
+        with get_db() as conn:
+            if not _tables_ready(conn):
+                return False
+            row = conn.execute(
+                """
+                SELECT 1 FROM sqlite_master
+                WHERE type = 'table' AND name = 'pending_events'
+                """
+            ).fetchone()
+            return row is not None
+    except OSError:
+        return False
+    except sqlite3.Error:
+        return False
+
+
 def _now() -> str:
     return datetime.utcnow().isoformat(timespec="seconds") + "Z"
 

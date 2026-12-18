@@ -236,8 +236,10 @@
         </p>
         <nav class="page-header-nav" aria-label="Enlaces">
           <a href="{{ url_for('city.mobile', slug=agenda_slug) }}">Versión móvil</a>
+          {% if contribute_enabled %}
           <span class="sep" aria-hidden="true">·</span>
-          <a href="{{ url_for('city.contribute', slug=agenda_slug) }}">Agenda alternativa</a>
+          <a href="{{ url_for('city.contribute', slug=agenda_slug) }}">Contribuir</a>
+          {% endif %}
         </nav>
       </header>
 
@@ -420,7 +422,9 @@
               <li><a href="https://www.zaragoza.es/sede/portal/cultura/fiestas-pilar/" target="_blank" rel="noopener noreferrer">Fiestas del Pilar — programación (Ayuntamiento)</a></li>
               <li><a href="https://www.teatrodelasesquinas.com/es/programacion-de-teatro-y-conciertos.html" target="_blank" rel="noopener noreferrer">Teatro de las Esquinas — programación</a></li>
               <li>Mapa: teselas <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></li>
-              <li><a href="{{ url_for('city.contribute', slug=agenda_slug) }}">Agenda alternativa</a> — añadir eventos personalizados</li>
+              {% if contribute_enabled %}
+              <li><a href="{{ url_for('city.contribute', slug=agenda_slug) }}">Contribuir</a> — añadir eventos personalizados</li>
+              {% endif %}
             </ul>
           </div>
           <aside class="footer-qr" aria-label="Código QR de la agenda">

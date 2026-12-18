@@ -72,6 +72,7 @@ def create_app() -> Flask:
             "code_updated_at": code_updated_at,
             "current_user": g.get("user"),
             "csrf_token": ensure_csrf_token(),
+            "contribute_enabled": dbmod.contribute_feature_enabled(),
         }
 
     @app.template_filter("fmt_mmm_dd_yyyy")
