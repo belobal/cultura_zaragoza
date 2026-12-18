@@ -13,6 +13,7 @@ from eventos_app.auth import load_current_user
 from eventos_app.blueprints import admin_panel, auth_routes, city, curated, root
 from eventos_app.city_core import _code_updated_at, _fmt_long_es, _fmt_mmm_dd_yyyy
 from eventos_app.csrf import ensure_csrf_token
+from eventos_app.extensions import db, migrate
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -35,6 +36,13 @@ def _load_dotenv(path: Path) -> None:
         pass
 
 
+def _sqlite_uri() -> str:
+    path = dbmod.db_path().resolve()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Absolute path for SQLite URI (4 slashes after sqlite: when absolute).
+    return "sqlite:///" + str(path)
+
+
 def create_app() -> Flask:
     _load_dotenv(ROOT / ".env")
 
@@ -47,8 +55,15 @@ def create_app() -> Flask:
     app.url_map.strict_slashes = False
     app.secret_key = os.environ.get("SECRET_KEY") or "dev-change-me-eventos-elebe"
     app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=14)
+    app.config["SQLALCHEMY_DATABASE_URI"] = _sqlite_uri()
+    app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
-    dbmod.init_db()
+    db.init_app(app)
+    migrate.init_app(app, db)
+
+    # Import models so Alembic / metadata see them.
+    import eventos_app.models  # noqa: F401
+
     code_updated_at = _code_updated_at(ROOT)
 
     @app.context_processor
@@ -84,6 +99,11 @@ def create_app() -> Flask:
     app.register_blueprint(admin_panel.bp)
     app.register_blueprint(curated.bp)
     app.register_blueprint(city.bp)
+
+    # Seed defaults after migrations have been applied (see flask db upgrade).
+    # Safe to call on every boot: seed is idempotent.
+    with app.app_context():
+        dbmod.seed_db()
 
     # Warm Zaragoza scrapers in background (same behaviour as before).
     city.start_warm_cache()

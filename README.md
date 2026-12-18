@@ -41,10 +41,12 @@ También válido: `gunicorn "wsgi:create_app()"`. El código de la app está en 
 | `/login` | Sesión |
 | `/healthz` | Health check |
 
-## SQLite
+## SQLite / migraciones
 
 - Fichero por defecto: `data/agendas.db` (gitignored). Override: `DATABASE_PATH`.
-- Seed al arranque: agenda `zaragoza` (`kind=scraper`) y, si hay `ADMIN_EMAIL` + `ADMIN_PASSWORD`, el superadmin.
+- Esquema con **Flask-Migrate**: `export FLASK_APP=wsgi:create_app` y `flask db upgrade`.
+- Seed al arranque (idempotente): agenda `zaragoza` (`kind=scraper`) y, si hay `ADMIN_EMAIL` + `ADMIN_PASSWORD`, el superadmin.
+- Tras cambiar modelos en `eventos_app/models.py`: `flask db migrate -m "…"` → `flask db upgrade`.
 
 Importar el JSON legado de ZaC:
 

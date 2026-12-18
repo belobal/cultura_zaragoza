@@ -430,7 +430,7 @@
             const removeBtn = document.createElement("button");
             removeBtn.type = "button";
             removeBtn.className = "linkish";
-            removeBtn.textContent = "Quitar local";
+            removeBtn.textContent = "Quitar de mi lista";
             removeBtn.title = "Solo borra la copia en este navegador (no anula la propuesta en el servidor)";
             removeBtn.addEventListener("click", () => {
               store.events = store.events.filter((x) => x.client_id !== e.client_id);
