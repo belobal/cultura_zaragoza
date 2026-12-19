@@ -7,7 +7,7 @@ Preferred (self-hosted feed):
 Google Sheet CSV (optional):
   CURATED_EVENTS_CSV_URL=https://docs.google.com/spreadsheets/d/<ID>/export?format=csv&gid=0
 
-Local fallbacks:
+Local fallbacks:6
   CURATED_EVENTS_JSON_PATH / data/eventos_curados.json
   CURATED_EVENTS_CSV_PATH  / data/eventos_curados.csv
 """

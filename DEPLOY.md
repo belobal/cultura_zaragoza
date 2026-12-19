@@ -63,7 +63,7 @@ Optional env vars:
    - Package ID: `com.cultura.zaragoza`
    - App name: `Cultura Zaragoza`
    - Host: your domain
-   - Start URL: `/zaragoza/m`
+   - Start URL: `/zaragoza/m` (the old `/m` still redirects)
 5. Download the zip (contains `.apk`, `.aab`, and `assetlinks.json`).
 
 ### Install APK on the phone

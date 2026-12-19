@@ -42,9 +42,19 @@ wait_ok "$HOST/healthz"
 wait_ok "$MANIFEST_URL"
 wait_ok "$ICON_URL"
 
-# Default: unsigned package (fine for local install testing).
-# For a signed package, set APK_SIGNING_MODE=new and the APK_KEY_* env vars.
+# Signing:
+#   none  — unsigned (sideload testing)
+#   new   — PWABuilder generates a new key
+#   mine  — reuse android-apk/signing.keystore (keeps assetlinks fingerprint)
 SIGNING_MODE="${APK_SIGNING_MODE:-none}"
+KEYSTORE_PATH="${APK_KEYSTORE:-$ROOT/android-apk/signing.keystore}"
+if [[ "$SIGNING_MODE" == "auto" ]]; then
+  if [[ -f "$KEYSTORE_PATH" ]]; then
+    SIGNING_MODE=mine
+  else
+    SIGNING_MODE=none
+  fi
+fi
 if [[ "$SIGNING_MODE" == "new" ]]; then
   SIGNING_JSON=$(cat <<EOF
   "signingMode": "new",
@@ -59,6 +69,42 @@ if [[ "$SIGNING_MODE" == "new" ]]; then
   }
 EOF
 )
+elif [[ "$SIGNING_MODE" == "mine" ]]; then
+  if [[ ! -f "$KEYSTORE_PATH" ]]; then
+    echo "Keystore not found: $KEYSTORE_PATH" >&2
+    exit 1
+  fi
+  # PWABuilder expects a Java KeyStore (JKS), encoded as base64.
+  TMP_JKS=$(mktemp --suffix=.jks)
+  rm -f "$TMP_JKS"
+  if keytool -list -keystore "$KEYSTORE_PATH" -storepass "${APK_STORE_PASSWORD:?Set APK_STORE_PASSWORD}" >/dev/null 2>&1; then
+    keytool -importkeystore -noprompt \
+      -srckeystore "$KEYSTORE_PATH" \
+      -srcstorepass "$APK_STORE_PASSWORD" \
+      -destkeystore "$TMP_JKS" -deststoretype JKS \
+      -deststorepass "$APK_STORE_PASSWORD" -destkeypass "${APK_KEY_PASSWORD:?Set APK_KEY_PASSWORD}" \
+      >/dev/null
+  else
+    echo "Cannot read keystore: $KEYSTORE_PATH" >&2
+    rm -f "$TMP_JKS"
+    exit 1
+  fi
+  KEYSTORE_B64=$(base64 -w0 "$TMP_JKS")
+  rm -f "$TMP_JKS"
+  SIGNING_JSON=$(cat <<EOF
+  "signingMode": "mine",
+  "signing": {
+    "file": "data:application/octet-stream;base64,$KEYSTORE_B64",
+    "alias": "${APK_KEY_ALIAS:-cultura}",
+    "keyPassword": "${APK_KEY_PASSWORD:?Set APK_KEY_PASSWORD}",
+    "storePassword": "${APK_STORE_PASSWORD:?Set APK_STORE_PASSWORD}",
+    "fullName": "${APK_KEY_NAME:-Cultura Zaragoza}",
+    "organization": "${APK_KEY_ORG:-Cultura Zaragoza}",
+    "organizationalUnit": "Mobile",
+    "countryCode": "ES"
+  }
+EOF
+)
 else
   SIGNING_JSON='"signingMode": "none", "signing": null'
 fi
@@ -69,7 +115,7 @@ PAYLOAD=$(cat <<EOF
   "name": "Cultura Zaragoza",
   "launcherName": "Cultura ZGZ",
   "host": "$HOST",
-  "startUrl": "/m",
+  "startUrl": "/zaragoza/m",
   "webManifestUrl": "$MANIFEST_URL",
   "iconUrl": "$ICON_URL",
   "maskableIconUrl": "$MASK_URL",
@@ -82,8 +128,8 @@ PAYLOAD=$(cat <<EOF
   "backgroundColor": "#f7f2ee",
   "display": "standalone",
   "orientation": "default",
-  "appVersion": "1.0.0",
-  "appVersionCode": 1,
+  "appVersion": "1.0.1",
+  "appVersionCode": 2,
   $SIGNING_JSON,
   "includeSourceCode": false,
   "isChromeOSOnly": false,

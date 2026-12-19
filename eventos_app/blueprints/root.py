@@ -14,6 +14,12 @@ def redirect_home():
     return redirect(url_for("city.index", slug="zaragoza"), code=302)
 
 
+@bp.get("/m")
+def redirect_legacy_mobile():
+    """Keep old PWA/APK start URL working after the /zaragoza/ prefix."""
+    return redirect(url_for("city.mobile", slug="zaragoza"), code=302)
+
+
 @bp.get("/healthz")
 def healthz():
     return jsonify({"ok": True})
