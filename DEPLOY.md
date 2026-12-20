@@ -39,6 +39,7 @@ sudo systemctl restart eventos   # your unit name
 Health check: `GET /healthz`  
 City mobile / PWA: `https://YOUR-HOST/zaragoza/m`  
 Root `https://YOUR-HOST/` redirects to `/zaragoza/`.
+Old mobile URL and printed QR codes (`/m`, `https://eventos.elebe.at/m`) redirect to `/zaragoza/m`.
 
 Proxy TLS to gunicorn (example nginx `proxy_pass http://127.0.0.1:5000`).
 

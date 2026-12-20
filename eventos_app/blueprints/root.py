@@ -4,20 +4,58 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from flask import Blueprint, current_app, jsonify, redirect, send_from_directory, url_for
+from flask import (
+    Blueprint,
+    current_app,
+    jsonify,
+    redirect,
+    request,
+    send_from_directory,
+    url_for,
+)
 
 bp = Blueprint("root", __name__)
 
 
+def _redirect_legacy(endpoint: str, **values):
+    """Permanent redirect that keeps the original query string."""
+    target = url_for(endpoint, **values)
+    qs = request.query_string.decode("utf-8", errors="replace")
+    if qs:
+        target = f"{target}?{qs}"
+    return redirect(target, code=301)
+
+
 @bp.get("/")
 def redirect_home():
-    return redirect(url_for("city.index", slug="zaragoza"), code=302)
+    return _redirect_legacy("city.index", slug="zaragoza")
 
 
 @bp.get("/m")
 def redirect_legacy_mobile():
-    """Keep old PWA/APK start URL working after the /zaragoza/ prefix."""
-    return redirect(url_for("city.mobile", slug="zaragoza"), code=302)
+    """Keep old bookmarks, PWAs, APKs and printed QR codes working."""
+    return _redirect_legacy("city.mobile", slug="zaragoza")
+
+
+@bp.get("/api/events")
+def redirect_legacy_api_events():
+    return _redirect_legacy("city.api_events", slug="zaragoza")
+
+
+@bp.get("/api/meta")
+def redirect_legacy_api_meta():
+    return _redirect_legacy("city.api_meta", slug="zaragoza")
+
+
+@bp.get("/json")
+@bp.get("/json/")
+def redirect_legacy_json_index():
+    return _redirect_legacy("city.cache_json_index", slug="zaragoza")
+
+
+@bp.get("/json/<name>")
+def redirect_legacy_json_file(name: str):
+    return _redirect_legacy("city.cache_json_file", slug="zaragoza", name=name)
 
 
 @bp.get("/healthz")

@@ -31,6 +31,7 @@ También válido: `gunicorn "wsgi:create_app()"`. El código de la app está en 
 | Ruta | Uso |
 |------|-----|
 | `/` | Redirect → `/zaragoza/` |
+| `/m` | Redirect → `/zaragoza/m` (enlaces, PWA y QR antiguos) |
 | `/zaragoza/` | Agenda scraper (desktop) |
 | `/zaragoza/m` | Móvil / PWA |
 | `/zaragoza/api/events` | JSON filtrado |

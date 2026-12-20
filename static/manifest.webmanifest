@@ -1,10 +1,10 @@
 {
-  "id": "/zaragoza/m",
+  "id": "/m",
   "name": "Cultura Zaragoza",
   "short_name": "Cultura ZGZ",
   "description": "Agenda cultural de Zaragoza: lugares, tipos y fechas",
   "start_url": "/zaragoza/m",
-  "scope": "/zaragoza/",
+  "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#f7f2ee",

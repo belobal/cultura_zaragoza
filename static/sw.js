@@ -1,5 +1,5 @@
 /* Minimal service worker: offline shell for the mobile agenda. */
-const CACHE = "cultura-zgz-v4";
+const CACHE = "cultura-zgz-v5";
 const PRECACHE = ["/zaragoza/m", "/favicon.png", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
@@ -31,6 +31,14 @@ self.addEventListener("fetch", (event) => {
     url.pathname === "/healthz"
   ) {
     event.respondWith(fetch(req));
+    return;
+  }
+
+  // Old bookmarks, PWAs and printed QR codes still open /m.
+  if (url.pathname === "/m" || url.pathname === "/m/") {
+    const dest = new URL("/zaragoza/m", self.location.origin);
+    dest.search = url.search;
+    event.respondWith(Response.redirect(dest.toString(), 302));
     return;
   }
 
