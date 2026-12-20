@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import re
+from datetime import date, datetime
+from typing import Any, Dict, Optional
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from eventos_app import db as dbmod
 from eventos_app.auth import superadmin_required
+from eventos_app.blueprints.curated import _CATEGORIES, _VENUES
 from eventos_app.csrf import validate_csrf
 
 bp = Blueprint("admin_panel", __name__, url_prefix="/admin")
@@ -52,6 +55,7 @@ def index():
         agendas=dbmod.list_agendas(active_only=False),
         users=dbmod.list_users(),
         pending_count=dbmod.count_pending_events(),
+        published_count=dbmod.count_published_contribution_events(),
     )
 
 
@@ -114,6 +118,121 @@ def proposal_reject(pending_id: int):
     dbmod.set_pending_status(pending_id, "rejected", int(g.user["id"]))
     flash("Evento rechazado.", "ok")
     return _redirect_admin(url_for("admin_panel.proposals"))
+
+
+def _parse_iso(raw: str) -> Optional[date]:
+    try:
+        return datetime.strptime((raw or "")[:10], "%Y-%m-%d").date()
+    except Exception:
+        return None
+
+
+def _form_event_data() -> Dict[str, Any]:
+    title = (request.form.get("title") or "").strip()
+    date_from = (request.form.get("date_from") or "").strip()
+    date_to = (request.form.get("date_to") or "").strip() or date_from
+    return {
+        "title": title,
+        "date_from": date_from,
+        "date_to": date_to,
+        "time_text": (request.form.get("time_text") or "").strip(),
+        "venue": (request.form.get("venue") or "").strip(),
+        "category": (request.form.get("category") or "").strip(),
+        "detail_url": (request.form.get("detail_url") or "").strip(),
+        "price_text": (request.form.get("price_text") or "").strip(),
+    }
+
+
+def _valid_event(data: Dict[str, Any]) -> Optional[str]:
+    if not data["title"]:
+        return "El título es obligatorio."
+    if not data["date_from"] or not _parse_iso(data["date_from"]):
+        return "Fecha de inicio inválida (YYYY-MM-DD)."
+    if data["date_to"] and not _parse_iso(data["date_to"]):
+        return "Fecha de fin inválida (YYYY-MM-DD)."
+    if not data["venue"]:
+        return "El lugar es obligatorio."
+    if not data["category"]:
+        return "La categoría es obligatoria."
+    return None
+
+
+def _published_event_or_none(event_id: int) -> Optional[Dict[str, Any]]:
+    ev = dbmod.get_event(event_id)
+    if not ev:
+        return None
+    agenda = dbmod.get_agenda_by_id(int(ev["agenda_id"]))
+    if not agenda or agenda.get("kind") != "scraper":
+        return None
+    ev["agenda_slug"] = agenda["slug"]
+    ev["agenda_name"] = agenda["name"]
+    pending = dbmod.get_pending_for_published_event(event_id)
+    if pending:
+        ev["pending_id"] = pending["id"]
+        ev["sender_name"] = pending.get("sender_name")
+        ev["sender_note"] = pending.get("sender_note")
+    return ev
+
+
+@bp.get("/aportaciones/")
+@superadmin_required
+def published_contributions():
+    return render_template(
+        "admin/published.html",
+        events=dbmod.list_published_contribution_events(),
+    )
+
+
+@bp.route("/aportaciones/<int:event_id>", methods=["GET", "POST"])
+@superadmin_required
+def published_edit(event_id: int):
+    ev = _published_event_or_none(event_id)
+    if not ev:
+        flash("Aportación publicada no encontrada.", "error")
+        return _redirect_admin(url_for("admin_panel.published_contributions"))
+    if request.method == "POST":
+        validate_csrf()
+        data = _form_event_data()
+        err = _valid_event(data)
+        if err:
+            flash(err, "error")
+            ev.update(data)
+        else:
+            dbmod.update_event(event_id, data)
+            pending_id = ev.get("pending_id")
+            if pending_id:
+                dbmod.sync_pending_from_published_event(int(pending_id), data)
+            flash("Aportación actualizada en la agenda.", "ok")
+            return _redirect_admin(url_for("admin_panel.published_contributions"))
+    return render_template(
+        "admin/published_form.html",
+        event=ev,
+        venues=_VENUES,
+        categories=_CATEGORIES,
+    )
+
+
+@bp.post("/aportaciones/<int:event_id>/borrar")
+@superadmin_required
+def published_delete(event_id: int):
+    validate_csrf()
+    from flask import g
+
+    ev = _published_event_or_none(event_id)
+    if not ev:
+        flash("Aportación publicada no encontrada.", "error")
+        return _redirect_admin(url_for("admin_panel.published_contributions"))
+    pending_id = ev.get("pending_id")
+    if pending_id:
+        dbmod.set_pending_published_event(int(pending_id), None)
+        dbmod.set_pending_status(
+            int(pending_id),
+            "rejected",
+            int(g.user["id"]) if g.get("user") else None,
+        )
+    dbmod.delete_event(event_id)
+    flash("Aportación retirada de la agenda.", "ok")
+    return _redirect_admin(url_for("admin_panel.published_contributions"))
 
 
 @bp.route("/agendas/nueva", methods=["GET", "POST"])

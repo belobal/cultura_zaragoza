@@ -601,6 +601,85 @@ def delete_event(event_id: int) -> None:
         conn.execute("DELETE FROM events WHERE id = ?", (event_id,))
 
 
+def list_published_contribution_events() -> List[Dict[str, Any]]:
+    """Published DB events for scraper (city) agendas, with contributor metadata."""
+    with get_db() as conn:
+        rows = conn.execute(
+            """
+            SELECT e.*,
+                   a.slug AS agenda_slug,
+                   a.name AS agenda_name,
+                   p.id AS pending_id,
+                   p.sender_name,
+                   p.sender_note,
+                   p.status AS pending_status
+            FROM events e
+            JOIN agendas a ON a.id = e.agenda_id
+            LEFT JOIN pending_events p ON p.id = (
+                SELECT pe.id FROM pending_events pe
+                WHERE pe.published_event_id = e.id
+                ORDER BY pe.id DESC
+                LIMIT 1
+            )
+            WHERE a.kind = 'scraper'
+            ORDER BY e.date_from DESC, e.id DESC
+            """
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def count_published_contribution_events() -> int:
+    with get_db() as conn:
+        row = conn.execute(
+            """
+            SELECT COUNT(*) AS n
+            FROM events e
+            JOIN agendas a ON a.id = e.agenda_id
+            WHERE a.kind = 'scraper'
+            """
+        ).fetchone()
+        return int(row["n"]) if row else 0
+
+
+def get_pending_for_published_event(event_id: int) -> Optional[Dict[str, Any]]:
+    with get_db() as conn:
+        row = conn.execute(
+            """
+            SELECT * FROM pending_events
+            WHERE published_event_id = ?
+            ORDER BY id DESC
+            LIMIT 1
+            """,
+            (event_id,),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def sync_pending_from_published_event(pending_id: int, data: Dict[str, Any]) -> None:
+    """Keep the approved proposal row aligned after an admin correction."""
+    with get_db() as conn:
+        conn.execute(
+            """
+            UPDATE pending_events SET
+                title = ?, date_from = ?, date_to = ?, time_text = ?, venue = ?,
+                category = ?, detail_url = ?, price_text = ?, updated_at = ?
+            WHERE id = ?
+            """,
+            (
+                data["title"],
+                data["date_from"],
+                data.get("date_to") or data["date_from"],
+                data.get("time_text") or None,
+                data.get("venue") or None,
+                data.get("category") or None,
+                data.get("detail_url") or None,
+                data.get("price_text") or None,
+                _now(),
+                pending_id,
+            ),
+        )
+
+
 def create_pending_events(
     agenda_id: int,
     events: List[Dict[str, Any]],
@@ -755,7 +834,7 @@ def upsert_pending_by_client_id(
         }
 
 
-def set_pending_published_event(pending_id: int, event_id: int) -> None:
+def set_pending_published_event(pending_id: int, event_id: Optional[int]) -> None:
     with get_db() as conn:
         conn.execute(
             "UPDATE pending_events SET published_event_id = ? WHERE id = ?",

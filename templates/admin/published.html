@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Aportaciones publicadas</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 1.5rem; max-width: 1040px; }
+      table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: 0.88rem; }
+      th, td { border: 1px solid #ddd; padding: 0.45rem 0.55rem; text-align: left; vertical-align: top; }
+      .bar { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
+      .ok { color: #166534; } .error { color: #8b1e2f; }
+      button { cursor: pointer; padding: 0.3rem 0.55rem; margin: 0 0.15rem 0.15rem 0; }
+      .meta { color: #666; font-size: 0.8rem; }
+      a { color: #1d4ed8; }
+    </style>
+  </head>
+  <body>
+    <div class="bar">
+      <h1 style="margin:0;flex:1">Aportaciones publicadas</h1>
+      <a href="{{ url_for('admin_panel.proposals') }}">Pendientes</a>
+      <a href="{{ url_for('admin_panel.index') }}">← Admin</a>
+    </div>
+    <p class="meta">
+      Eventos aportados por la comunidad y ya visibles en la agenda.
+      Puedes corregirlos o retirarlos si hay un error o una anulación.
+    </p>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}<p class="{{ cat }}">{{ msg }}</p>{% endfor %}
+    {% endwith %}
+
+    {% if events %}
+    <table>
+      <thead>
+        <tr>
+          <th>Agenda</th>
+          <th>Evento</th>
+          <th>Quién</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in events %}
+        <tr>
+          <td><code>{{ e.agenda_slug }}</code></td>
+          <td>
+            <strong>{{ e.title }}</strong><br />
+            <span class="meta">
+              {{ e.date_from }}{% if e.date_to and e.date_to != e.date_from %} → {{ e.date_to }}{% endif %}
+              {% if e.time_text %} · {{ e.time_text }}{% endif %}<br />
+              {{ e.venue }} · {{ e.category }}
+              {% if e.price_text %} · {{ e.price_text }}{% endif %}
+              {% if e.detail_url %}<br /><a href="{{ e.detail_url }}" target="_blank" rel="noopener">enlace</a>{% endif %}
+            </span>
+          </td>
+          <td class="meta">
+            {{ e.sender_name or '—' }}
+            {% if e.sender_note %}<br />{{ e.sender_note }}{% endif %}
+          </td>
+          <td>
+            <a href="{{ url_for('admin_panel.published_edit', event_id=e.id) }}">Editar</a>
+            <form method="post" action="{{ url_for('admin_panel.published_delete', event_id=e.id) }}" style="display:inline" onsubmit="return confirm('¿Retirar esta aportación de la agenda?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <button type="submit">Borrar</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="meta">No hay aportaciones publicadas.</p>
+    {% endif %}
+  </body>
+</html>

@@ -17,6 +17,7 @@
   <body>
     <div class="bar">
       <h1 style="margin:0;flex:1">Propuestas pendientes</h1>
+      <a href="{{ url_for('admin_panel.published_contributions') }}">Publicadas</a>
       <a href="{{ url_for('admin_panel.index') }}">← Admin</a>
     </div>
     {% with messages = get_flashed_messages(with_categories=true) %}

@@ -25,6 +25,7 @@
     <div class="bar">
       <h1 style="margin:0;flex:1">Admin</h1>
       <a class="btn" href="{{ url_for('admin_panel.proposals') }}">Propuestas{% if pending_count %} ({{ pending_count }}){% endif %}</a>
+      <a class="btn" href="{{ url_for('admin_panel.published_contributions') }}">Publicadas{% if published_count %} ({{ published_count }}){% endif %}</a>
       <a class="btn" href="{{ url_for('admin_panel.smtp_settings') }}">SMTP / correo</a>
       <a class="btn" href="{{ url_for('admin_panel.agenda_new') }}">Nueva agenda</a>
       <a class="btn" href="{{ url_for('admin_panel.user_new') }}">Nuevo usuario</a>

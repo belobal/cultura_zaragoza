@@ -39,6 +39,8 @@ También válido: `gunicorn "wsgi:create_app()"`. El código de la app está en 
 | `/<slug>/rss.xml` | RSS público |
 | `/<slug>/editar/` | CRUD (login + membresía) |
 | `/admin/` | Superadmin: agendas y usuarios |
+| `/admin/propuestas/` | Revisar propuestas pendientes |
+| `/admin/aportaciones/` | Editar o retirar aportaciones ya publicadas |
 | `/login` | Sesión |
 | `/healthz` | Health check |
 
